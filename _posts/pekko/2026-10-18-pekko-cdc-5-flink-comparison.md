@@ -132,12 +132,16 @@ Pekko 的恢复需要重新组合 T、J、D、owner fence 和 L ACK ancestry。�
 
 Flink 通过 Checkpoint 把 Source split state 和下游状态放在统一快照中。它减少了业务代码手工组合多份证据的工作，但动态新增和取消表仍然要经过 Job 和 Source 运行时治理。
 
-## 6. 本地可复现机制基准（Pekko `6a53f92`）
+## 6. 实机 K8s 集群验证与本地可复现基准（Pekko v2 `d3d07fd`）
 
-以下数据来自仓库内可直接重跑的自动化套件（`PekkoNativeCdcSpec`、`PekkoCdcE2EComparisonSpec` 与 `CdcThroughputBenchmarkSpec`，H2 内存库 + 进程内 `TableCdcGraph` + 单节点 `ClusterSharding`），用于验证关键架构机制而非替代真实多节点生产压测：
+仓库已完成 **Pekko-Native v2 瘦身**（历史完整版保留在 tag `v1-full-fence`）：`src/main` 从 177 文件 / 29,457 行精简至 **91 文件 / 16,657 行**（-43.5%），`CdcTaskStore` 从 2,044 行收口至 242 行，剔除生产未使用的 Calcite / Kafka / Prometheus 依赖，全量 72 个测试套件 226/226 通过。
+
+以下为 **K8s `bigdata-lab` 实机部署** 与 **仓库内可复现机制基准** 的真实观测结果：
 
 | 验证维度 | 实验条件 | 实测结果 | 证明的机制结论 |
 |---|---|---|---|
+| K8s 2 节点 Pekko Cluster 组网 | `bigdata-lab` 部署 `pekko-cdc-worker`（2 副本）+ Headless Service `pekko-dns` 自动发现 | 两 Pod 自动完成 Cluster Bootstrap（`status: Up`，`unreachable: []`），`pekko-cdc-tableCoordinator` 完成 `Oldest / Younger` 选主，启用 `SplitBrainResolver` 与 30m Passivate | Worker 层无需手工配置 seed-node，天然由 Pekko Cluster 接管分片与防脑裂 |
+| K8s 实机 Capture 吞吐与资源 | `bigdata-lab` 单 Pod `pekko-cdc-capture` 连接源库 `binlog.000017` | 20 秒追平 184,576 条（**~9,200–12,500 records/s**），单 Pod 仅占 **29m CPU / 244Mi 内存** | 双角色分离后采集端极度轻量，常驻成本远低于重型计算引擎 |
 | Cluster Sharding + Passivation | `TableCdcSharding` 激活 `orders_06` → 空闲 250ms 自动 Passivate → 再次发送 `Start` | 实体自动停流释放并在下次消息到达时透明重激活（`activations: 1 → 2`） | 海量冷表可由 Pekko Cluster Sharding 原生承接，空闲零内存占用 |
 | 统一批转流声明式管道 | `UnifiedTableCdcStream` 串联 4 路并行快照 → `B..F` 回放 → `F..` 实时流 + 流中 DDL | 阶段顺序 `Initializing → CatchingUp → Streaming`，提交顺序严格 `T→J→ACK→DDL→T→J→ACK` | 单一 Pekko Streams 拓扑即可清晰表达全量转实时与在线 DDL |
 | 动态加表隔离度 | 10 张活跃 `TableCdcGraph` 运行中动态加入第 11 表 4 路并行快照（16k 行） | 已有 10 表提交延迟：加表前 P99 `3μs` → 快照中 P99 `4μs` | 新增表不重启 Reader，对已有流表几乎零抖动 |
@@ -180,9 +184,10 @@ Pekko 当前已经有真实材料支持：共享 Reader、表级状态、LOW/HIG
 
 ## 源码入口
 
-- [Pekko 原生 Actor / Stream / Sharding 套件 (`PekkoNativeCdcSpec.scala`)](https://github.com/Xuxiaotuan/pekko-reference/blob/6a53f92/common/src/test/scala/cn/xuyinyin/magic/cdc/stream/PekkoNativeCdcSpec.scala)
-- [Pekko CDC 端到端对照与基准套件 (`PekkoCdcE2EComparisonSpec.scala`)](https://github.com/Xuxiaotuan/pekko-reference/blob/6a53f92/common/src/test/scala/cn/xuyinyin/magic/cdc/platform/PekkoCdcE2EComparisonSpec.scala)
-- [Pekko CDC 吞吐基准 (`CdcThroughputBenchmarkSpec.scala`)](https://github.com/Xuxiaotuan/pekko-reference/blob/6a53f92/common/src/test/scala/cn/xuyinyin/magic/cdc/platform/CdcThroughputBenchmarkSpec.scala)
+- [Pekko 原生 Actor / Stream / Sharding 套件 (`PekkoNativeCdcSpec.scala`)](https://github.com/Xuxiaotuan/pekko-reference/blob/d3d07fd/common/src/test/scala/cn/xuyinyin/magic/cdc/stream/PekkoNativeCdcSpec.scala)
+- [Pekko CDC 端到端对照与基准套件 (`PekkoCdcE2EComparisonSpec.scala`)](https://github.com/Xuxiaotuan/pekko-reference/blob/d3d07fd/common/src/test/scala/cn/xuyinyin/magic/cdc/platform/PekkoCdcE2EComparisonSpec.scala)
+- [Pekko CDC 吞吐基准 (`CdcThroughputBenchmarkSpec.scala`)](https://github.com/Xuxiaotuan/pekko-reference/blob/d3d07fd/common/src/test/scala/cn/xuyinyin/magic/cdc/platform/CdcThroughputBenchmarkSpec.scala)
+- [K8s Worker Pekko Cluster 部署清单 (`application-cdc-worker.conf`)](https://github.com/Xuxiaotuan/pekko-reference/blob/d3d07fd/support/deploy/kubernetes/cdc-runtime/application-cdc-worker.conf)
 - [Flink CDC 3.6.0 MySqlSourceEnumerator](https://github.com/apache/flink-cdc/blob/release-3.6.0/flink-cdc-connect/flink-cdc-source-connectors/flink-connector-mysql-cdc/src/main/java/org/apache/flink/cdc/connectors/mysql/source/enumerator/MySqlSourceEnumerator.java)
 - [Flink CDC 3.6.0 MySqlHybridSplitAssigner](https://github.com/apache/flink-cdc/blob/release-3.6.0/flink-cdc-connect/flink-cdc-source-connectors/flink-connector-mysql-cdc/src/main/java/org/apache/flink/cdc/connectors/mysql/source/assigners/MySqlHybridSplitAssigner.java)
 - [Flink Checkpoint](https://nightlies.apache.org/flink/flink-docs-stable/docs/ops/state/checkpoints/)

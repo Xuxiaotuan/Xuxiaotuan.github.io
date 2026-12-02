@@ -123,7 +123,7 @@ page_0 -> page_1 -> ... -> page_n
 - 旧 owner 排空未证明时，新 owner 保持暂停。
 - 指定切点可以完成逐字段对账。
 
-当前边界仍然存在：source fence v2 在独立 guardian、多 owner 和 observer/controller 账号环境下的完整接管矩阵还需要单独维护。跨进程 L floor GROUP 删除也不能由 namespace ready 代替。
+当前边界仍然存在：在 v2 Pekko 原生化瘦身中，原本手工在 MySQL 控制表里堆砌的 source fence v2 与独立 guardian 体系已归档保留在 git tag `v1-full-fence`，主干 `main` 交由 Pekko Cluster + `SplitBrainResolver` + `ClusterSharding` 原生承接集群选主与防脑裂。跨进程 L floor GROUP 删除仍不能由 namespace ready 代替。
 
 验证版本、失败材料和矩阵索引见[独立验证页](/pekko-cdc-series/verification/)。
 
@@ -131,10 +131,10 @@ page_0 -> page_1 -> ... -> page_n
 
 ## 源码入口
 
-- [`TableActor.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/6a53f92/common/src/main/scala/cn/xuyinyin/magic/cdc/stream/TableActor.scala)
-- [`BootstrapJournal.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/6a53f92/common/src/main/scala/cn/xuyinyin/magic/cdc/bootstrap/BootstrapJournal.scala)
-- [`CdcTaskStore.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/6a53f92/common/src/main/scala/cn/xuyinyin/magic/cdc/platform/CdcTaskStore.scala)
-- [`CdcRecoveryCoordinator.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/6a53f92/common/src/main/scala/cn/xuyinyin/magic/cdc/platform/CdcRecoveryCoordinator.scala)
-- [`CaptureAckPaging.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/6a53f92/common/src/main/scala/cn/xuyinyin/magic/connectors/mysql/source/capture/CaptureAckPaging.scala)
-- [`CaptureGcRetention.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/6a53f92/common/src/main/scala/cn/xuyinyin/magic/connectors/mysql/source/capture/CaptureGcRetention.scala)
-- [`CaptureLogPhysicalReclaimer.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/6a53f92/common/src/main/scala/cn/xuyinyin/magic/connectors/mysql/source/capture/CaptureLogPhysicalReclaimer.scala)
+- [`TableActor.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/d3d07fd/common/src/main/scala/cn/xuyinyin/magic/cdc/stream/TableActor.scala)
+- [`BootstrapJournal.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/d3d07fd/common/src/main/scala/cn/xuyinyin/magic/cdc/bootstrap/BootstrapJournal.scala)
+- [`CdcTaskStore.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/d3d07fd/common/src/main/scala/cn/xuyinyin/magic/cdc/platform/CdcTaskStore.scala)
+- [`CdcRecoveryCoordinator.scala` (`v1-full-fence` 归档)](https://github.com/Xuxiaotuan/pekko-reference/blob/v1-full-fence/common/src/main/scala/cn/xuyinyin/magic/cdc/platform/CdcRecoveryCoordinator.scala)
+- [`CaptureAckPaging.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/d3d07fd/common/src/main/scala/cn/xuyinyin/magic/connectors/mysql/source/capture/CaptureAckPaging.scala)
+- [`CaptureGcRetention.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/d3d07fd/common/src/main/scala/cn/xuyinyin/magic/connectors/mysql/source/capture/CaptureGcRetention.scala)
+- [`CaptureLogPhysicalReclaimer.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/d3d07fd/common/src/main/scala/cn/xuyinyin/magic/connectors/mysql/source/capture/CaptureLogPhysicalReclaimer.scala)
