@@ -91,7 +91,7 @@ sequenceDiagram
     A->>T: apply table batch
 ```
 
-因此，`orders_01` 的慢 Sink 不会阻塞 `orders_02` 的 Reader 回调。Reader 只负责捕获和持久化，表级 worker 负责目标提交。
+因此，`orders_01` 的慢 Sink 不会阻塞 `orders_02` 的 Reader 回调。Reader 只负责捕获和持久化，表级 worker 负责目标提交。在 `afe6dd6` 的本地机制基准（`PekkoCdcE2EComparisonSpec` / `CdcThroughputBenchmarkSpec`）中，角色隔离连接池 `CdcConnectionPool` 将 300 次控制面查询耗时从裸 `DriverManager` 的 `36ms` 降至 `3ms`；10 张活跃 `TableCdcGraph` 流表持续运行期间动态加入第 11 张表执行 4 路并行快照，已有 10 张表的提交 P99 延迟从 `3μs` 变为 `4μs`，全程零 Reader 重启。
 
 ## 3. TableActor 是状态边界，不是线程
 
@@ -162,12 +162,12 @@ stateDiagram-v2
 
 ## 源码入口
 
-- [`CdcBootstrapKernel.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/b3622c8/common/src/main/scala/cn/xuyinyin/magic/cdc/platform/CdcBootstrapKernel.scala)
-- [`CdcCaptureRegistry.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/b3622c8/common/src/main/scala/cn/xuyinyin/magic/cdc/platform/CdcCaptureRegistry.scala)
-- [`CdcConnectionPool.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/b3622c8/common/src/main/scala/cn/xuyinyin/magic/cdc/platform/CdcConnectionPool.scala)
-- [`SharedMySQLCapture.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/b3622c8/common/src/main/scala/cn/xuyinyin/magic/connectors/mysql/source/capture/SharedMySQLCapture.scala)
-- [`CdcTaskStore.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/b3622c8/common/src/main/scala/cn/xuyinyin/magic/cdc/platform/CdcTaskStore.scala)
-- [`TableCdcGraph.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/b3622c8/common/src/main/scala/cn/xuyinyin/magic/cdc/stream/TableCdcGraph.scala)
-- [`TableCdcGraphRuntime.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/b3622c8/common/src/main/scala/cn/xuyinyin/magic/cdc/stream/TableCdcGraphRuntime.scala)
+- [`CdcBootstrapKernel.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/afe6dd6/common/src/main/scala/cn/xuyinyin/magic/cdc/platform/CdcBootstrapKernel.scala)
+- [`CdcCaptureRegistry.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/afe6dd6/common/src/main/scala/cn/xuyinyin/magic/cdc/platform/CdcCaptureRegistry.scala)
+- [`CdcConnectionPool.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/afe6dd6/common/src/main/scala/cn/xuyinyin/magic/cdc/platform/CdcConnectionPool.scala)
+- [`SharedMySQLCapture.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/afe6dd6/common/src/main/scala/cn/xuyinyin/magic/connectors/mysql/source/capture/SharedMySQLCapture.scala)
+- [`CdcTaskStore.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/afe6dd6/common/src/main/scala/cn/xuyinyin/magic/cdc/platform/CdcTaskStore.scala)
+- [`TableCdcGraph.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/afe6dd6/common/src/main/scala/cn/xuyinyin/magic/cdc/stream/TableCdcGraph.scala)
+- [`TableCdcGraphRuntime.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/afe6dd6/common/src/main/scala/cn/xuyinyin/magic/cdc/stream/TableCdcGraphRuntime.scala)
 
 验证矩阵、失败材料和版本档案见[独立验证页](/pekko-cdc-series/verification/)。

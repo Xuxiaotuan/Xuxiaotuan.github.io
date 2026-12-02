@@ -112,7 +112,7 @@ page_0 -> page_1 -> ... -> page_n
   最终 manifest 有总 digest
 ```
 
-删除 proof 之前，慢表 pin、实际 D 和受保护恢复点必须共同确认。GC 失败时保留 L 和 proof，不能为了让任务变绿而删除证据。逻辑删除完成后，物理表空间碎片由 `CaptureLogPhysicalReclaimer` 独立评估：仅当无活跃逻辑 GC、冷却期已过且逻辑回收量与 `DATA_FREE` 碎片率同时达标时，才触发在线 `ALTER TABLE pekko_capture_log ENGINE=InnoDB, ALGORITHM=INPLACE, LOCK=NONE` 并将前后空间指标写入 `pekko_capture_gc_compactions_v1` 审计表。
+删除 proof 之前，慢表 pin、实际 D 和受保护恢复点必须共同确认。GC 失败时保留 L 和 proof，不能为了让任务变绿而删除证据。逻辑删除完成后，`CdcGcCoordinator` 在批次进入 `DONE` 时联动 `CaptureLogPhysicalReclaimer` 做物理表空间碎片评估：仅当无活跃逻辑 GC、冷却期已过且逻辑回收量与 `DATA_FREE` 碎片率同时达标时，才触发在线 `ALTER TABLE pekko_capture_log ENGINE=InnoDB, ALGORITHM=INPLACE, LOCK=NONE` 并将前后空间指标写入 `pekko_capture_gc_compactions_v1` 审计表。
 
 ## 7. 真实结果与未验证边界
 
@@ -131,9 +131,9 @@ page_0 -> page_1 -> ... -> page_n
 
 ## 源码入口
 
-- [`BootstrapJournal.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/b3622c8/common/src/main/scala/cn/xuyinyin/magic/cdc/bootstrap/BootstrapJournal.scala)
-- [`CdcTaskStore.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/b3622c8/common/src/main/scala/cn/xuyinyin/magic/cdc/platform/CdcTaskStore.scala)
-- [`CdcRecoveryCoordinator.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/b3622c8/common/src/main/scala/cn/xuyinyin/magic/cdc/platform/CdcRecoveryCoordinator.scala)
-- [`CaptureAckPaging.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/b3622c8/common/src/main/scala/cn/xuyinyin/magic/connectors/mysql/source/capture/CaptureAckPaging.scala)
-- [`CaptureGcRetention.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/b3622c8/common/src/main/scala/cn/xuyinyin/magic/connectors/mysql/source/capture/CaptureGcRetention.scala)
-- [`CaptureLogPhysicalReclaimer.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/b3622c8/common/src/main/scala/cn/xuyinyin/magic/connectors/mysql/source/capture/CaptureLogPhysicalReclaimer.scala)
+- [`BootstrapJournal.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/afe6dd6/common/src/main/scala/cn/xuyinyin/magic/cdc/bootstrap/BootstrapJournal.scala)
+- [`CdcTaskStore.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/afe6dd6/common/src/main/scala/cn/xuyinyin/magic/cdc/platform/CdcTaskStore.scala)
+- [`CdcRecoveryCoordinator.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/afe6dd6/common/src/main/scala/cn/xuyinyin/magic/cdc/platform/CdcRecoveryCoordinator.scala)
+- [`CaptureAckPaging.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/afe6dd6/common/src/main/scala/cn/xuyinyin/magic/connectors/mysql/source/capture/CaptureAckPaging.scala)
+- [`CaptureGcRetention.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/afe6dd6/common/src/main/scala/cn/xuyinyin/magic/connectors/mysql/source/capture/CaptureGcRetention.scala)
+- [`CaptureLogPhysicalReclaimer.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/afe6dd6/common/src/main/scala/cn/xuyinyin/magic/connectors/mysql/source/capture/CaptureLogPhysicalReclaimer.scala)

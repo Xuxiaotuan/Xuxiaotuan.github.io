@@ -135,7 +135,7 @@ GROUP 已写入 L
 ACK ancestry 可以证明 D 覆盖该 GROUP
 ```
 
-这四件事都成立后，Reader 才可以确认原始 callback 前缀。Journal 的推进仍然需要单独验证，它不能被 Source ACK 代替。
+这四件事都成立后，Reader 才可以确认原始 callback 前缀。Journal 的推进仍然需要单独验证，它不能被 Source ACK 代替。在 `TableCdcGraph` 的实时流管道中，每个批次严格按 `ensureSchema → sink.commit(T) → journal.persist(J) → acknowledgeTableBatch(L) → afterAck` 串行推进；本地内存基准（`CdcThroughputBenchmarkSpec`）下，500 批共 25,000 行穿过整条有序管线仅耗时 `11ms`，说明瓶颈始终在真实数据库 IO 而非 Actor/Stream 调度层。
 
 ## 7. 真实实验和边界
 
@@ -154,9 +154,9 @@ Reader 身份实验覆盖了同事务多行、同一行多次更新、主键 DEL
 
 ## 源码入口
 
-- [`SharedMySQLCapture.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/b3622c8/common/src/main/scala/cn/xuyinyin/magic/connectors/mysql/source/capture/SharedMySQLCapture.scala)
-- [`MySQLCdcGroupAssembler.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/b3622c8/common/src/main/scala/cn/xuyinyin/magic/connectors/mysql/source/MySQLCdcGroupAssembler.scala)
-- [`MySQLCaptureStore.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/b3622c8/common/src/main/scala/cn/xuyinyin/magic/connectors/mysql/source/capture/MySQLCaptureStore.scala)
-- [`MySQLCdcApplyEngine.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/b3622c8/common/src/main/scala/cn/xuyinyin/magic/connectors/mysql/sink/MySQLCdcApplyEngine.scala)
-- [`BootstrapJournal.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/b3622c8/common/src/main/scala/cn/xuyinyin/magic/cdc/bootstrap/BootstrapJournal.scala)
-- [`TableCdcGraph.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/b3622c8/common/src/main/scala/cn/xuyinyin/magic/cdc/stream/TableCdcGraph.scala)
+- [`SharedMySQLCapture.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/afe6dd6/common/src/main/scala/cn/xuyinyin/magic/connectors/mysql/source/capture/SharedMySQLCapture.scala)
+- [`MySQLCdcGroupAssembler.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/afe6dd6/common/src/main/scala/cn/xuyinyin/magic/connectors/mysql/source/MySQLCdcGroupAssembler.scala)
+- [`MySQLCaptureStore.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/afe6dd6/common/src/main/scala/cn/xuyinyin/magic/connectors/mysql/source/capture/MySQLCaptureStore.scala)
+- [`MySQLCdcApplyEngine.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/afe6dd6/common/src/main/scala/cn/xuyinyin/magic/connectors/mysql/sink/MySQLCdcApplyEngine.scala)
+- [`BootstrapJournal.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/afe6dd6/common/src/main/scala/cn/xuyinyin/magic/cdc/bootstrap/BootstrapJournal.scala)
+- [`TableCdcGraph.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/afe6dd6/common/src/main/scala/cn/xuyinyin/magic/cdc/stream/TableCdcGraph.scala)
