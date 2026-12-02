@@ -8,7 +8,7 @@ categories: [Pekko]
 tags: [CDC, Pekko, MySQL, 源码分析]
 mermaid: true
 math: true
-last_modified_at: 2026-11-30
+last_modified_at: 2026-12-03
 ---
 
 `orders_06.id=4` 在全量初始化期间发生了一次 UPDATE。Reader 收到了 SourceRecord，目标库最终也出现了新值。这个结果仍然不足以说明事件已经被 CDC 安全接受。
@@ -154,8 +154,9 @@ Reader 身份实验覆盖了同事务多行、同一行多次更新、主键 DEL
 
 ## 源码入口
 
-- [`SharedMySQLCapture.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/b342a5b/common/src/main/scala/cn/xuyinyin/magic/connectors/mysql/source/capture/SharedMySQLCapture.scala)
-- [`MySQLCdcGroupAssembler.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/b342a5b/common/src/main/scala/cn/xuyinyin/magic/connectors/mysql/source/MySQLCdcGroupAssembler.scala)
-- [`MySQLCaptureStore.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/b342a5b/common/src/main/scala/cn/xuyinyin/magic/connectors/mysql/source/capture/MySQLCaptureStore.scala)
-- [`MySQLCdcApplyEngine.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/b342a5b/common/src/main/scala/cn/xuyinyin/magic/connectors/mysql/sink/MySQLCdcApplyEngine.scala)
-- [`BootstrapJournal.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/b342a5b/common/src/main/scala/cn/xuyinyin/magic/cdc/bootstrap/BootstrapJournal.scala)
+- [`SharedMySQLCapture.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/73d7145/common/src/main/scala/cn/xuyinyin/magic/connectors/mysql/source/capture/SharedMySQLCapture.scala)
+- [`MySQLCdcGroupAssembler.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/73d7145/common/src/main/scala/cn/xuyinyin/magic/connectors/mysql/source/MySQLCdcGroupAssembler.scala)
+- [`MySQLCaptureStore.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/73d7145/common/src/main/scala/cn/xuyinyin/magic/connectors/mysql/source/capture/MySQLCaptureStore.scala)
+- [`MySQLCdcApplyEngine.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/73d7145/common/src/main/scala/cn/xuyinyin/magic/connectors/mysql/sink/MySQLCdcApplyEngine.scala)
+- [`BootstrapJournal.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/73d7145/common/src/main/scala/cn/xuyinyin/magic/cdc/bootstrap/BootstrapJournal.scala)
+- [`TableCdcGraph.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/73d7145/common/src/main/scala/cn/xuyinyin/magic/cdc/stream/TableCdcGraph.scala)

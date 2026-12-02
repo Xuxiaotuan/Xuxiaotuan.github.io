@@ -8,7 +8,7 @@ categories: [Pekko]
 tags: [CDC, Pekko, MySQL, 故障恢复]
 mermaid: true
 math: true
-last_modified_at: 2026-11-30
+last_modified_at: 2026-12-03
 ---
 
 `orders_06.id=4` 的目标事务已经发出 COMMIT。此时进程退出，调用方没有收到 COMMIT 回复，Journal 也没有写入新的 receipt。
@@ -131,7 +131,8 @@ page_0 -> page_1 -> ... -> page_n
 
 ## 源码入口
 
-- [`BootstrapJournal.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/b342a5b/common/src/main/scala/cn/xuyinyin/magic/cdc/bootstrap/BootstrapJournal.scala)
-- [`CdcTaskStore.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/b342a5b/common/src/main/scala/cn/xuyinyin/magic/cdc/platform/CdcTaskStore.scala)
-- [`CaptureAckPaging.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/b342a5b/common/src/main/scala/cn/xuyinyin/magic/connectors/mysql/source/capture/CaptureAckPaging.scala)
-- [`CaptureGcRetention.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/b342a5b/common/src/main/scala/cn/xuyinyin/magic/connectors/mysql/source/capture/CaptureGcRetention.scala)
+- [`BootstrapJournal.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/73d7145/common/src/main/scala/cn/xuyinyin/magic/cdc/bootstrap/BootstrapJournal.scala)
+- [`CdcTaskStore.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/73d7145/common/src/main/scala/cn/xuyinyin/magic/cdc/platform/CdcTaskStore.scala)
+- [`CdcRecoveryCoordinator.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/73d7145/common/src/main/scala/cn/xuyinyin/magic/cdc/platform/CdcRecoveryCoordinator.scala)
+- [`CaptureAckPaging.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/73d7145/common/src/main/scala/cn/xuyinyin/magic/connectors/mysql/source/capture/CaptureAckPaging.scala)
+- [`CaptureGcRetention.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/73d7145/common/src/main/scala/cn/xuyinyin/magic/connectors/mysql/source/capture/CaptureGcRetention.scala)

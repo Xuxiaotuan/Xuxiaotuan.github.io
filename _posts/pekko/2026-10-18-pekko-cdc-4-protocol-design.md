@@ -8,7 +8,7 @@ categories: [Pekko]
 tags: [CDC, Pekko, MySQL, 批转流]
 mermaid: true
 math: true
-last_modified_at: 2026-11-30
+last_modified_at: 2026-12-03
 ---
 
 `orders_06` 在 10:00 开始初始化。它已经有旧数据，初始化期间还会继续发生 INSERT、UPDATE 和 DELETE。系统必须先同步已有数据，再把初始化期间发生的变化补回去，最后才允许持续消费。
@@ -20,11 +20,11 @@ last_modified_at: 2026-11-30
 设共享 Reader 的源序列如下：
 
 ```text
-B = 1000   订阅意图进入控制面
-K = 1012   订阅绑定到 capture
-LOW = 1018 快照读视图建立
+控制面受理   订阅意图写入 CdcTaskStore
+B = 1012    订阅绑定到 capture（开始捕获边界）
+LOW = 1018  快照读视图建立
 HIGH = 1048 快照扫描结束
-F = 1061   增量回放追平
+F = 1061    增量回放追平
 ```
 
 含义是：
@@ -42,7 +42,7 @@ sequenceDiagram
     participant S as Snapshot
     participant L as Log L
     participant T as Target
-    C->>R: B=1000 / K=1012
+    C->>R: 订阅受理 / 绑定 B=1012
     R->>L: LOW=1018
     S->>S: RR 分页扫描 orders_06
     R->>L: 写入 1024, 1030, 1048
@@ -161,7 +161,8 @@ Schema 变化也不能只看当前表结构。快照 page、L GROUP 和目标 wr
 
 ## 源码入口
 
-- [`BootstrapRunner.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/b342a5b/common/src/main/scala/cn/xuyinyin/magic/cdc/bootstrap/BootstrapRunner.scala)
-- [`BootstrapSnapshot.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/b342a5b/common/src/main/scala/cn/xuyinyin/magic/cdc/bootstrap/BootstrapSnapshot.scala)
-- [`SnapshotSplitState.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/b342a5b/common/src/main/scala/cn/xuyinyin/magic/cdc/bootstrap/SnapshotSplitState.scala)
-- [`BootstrapProtocol.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/b342a5b/common/src/main/scala/cn/xuyinyin/magic/cdc/bootstrap/BootstrapProtocol.scala)
+- [`BootstrapRunner.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/73d7145/common/src/main/scala/cn/xuyinyin/magic/cdc/bootstrap/BootstrapRunner.scala)
+- [`BootstrapAuditor.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/73d7145/common/src/main/scala/cn/xuyinyin/magic/cdc/bootstrap/BootstrapAuditor.scala)
+- [`BootstrapSnapshot.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/73d7145/common/src/main/scala/cn/xuyinyin/magic/cdc/bootstrap/BootstrapSnapshot.scala)
+- [`SnapshotSplitState.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/73d7145/common/src/main/scala/cn/xuyinyin/magic/cdc/snapshot/SnapshotSplitState.scala)
+- [`BootstrapProtocol.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/73d7145/common/src/main/scala/cn/xuyinyin/magic/cdc/bootstrap/BootstrapProtocol.scala)

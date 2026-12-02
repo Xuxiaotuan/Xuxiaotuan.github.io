@@ -8,7 +8,7 @@ categories: [Pekko]
 tags: [CDC, Pekko, MySQL, 源码分析]
 mermaid: true
 math: true
-last_modified_at: 2026-11-30
+last_modified_at: 2026-12-03
 ---
 
 一个 MySQL 实例有 70 多万张表，今天只同步 `orders_01` 到 `orders_05`，明天再增加 `orders_06` 和 `orders_07`。已有表继续追增量，新表先完成全量，再进入实时，整个过程不重启 Reader。
@@ -54,15 +54,18 @@ $$
 
 ## 2. 一个 capture domain 只持有一个 Reader
 
-当前入口从 `CdcBootstrapKernel.start()` 开始。它为一个 capture 创建 `MySQLCaptureStore` 和一个 `SharedMySQLCapture`，然后才启动 Debezium Engine。
+生产部署拆成两个角色：`pekko-cdc-capture`（单副本，入口 `CaptureMain`）负责为每个 capture domain 持有 `SharedMySQLCapture` 和 `MySQLCaptureStore`；`pekko-cdc-worker`（至少两副本，入口 `WorkerMain`）通过控制库竞争任务租约，扩容不会复制源端 Reader。在共享核心中，由 `CdcBootstrapKernel` 委托 `CdcCaptureRegistry` 完成校验、初始化并启动 Debezium Engine（单机兼容入口仍保留 `CdcRuntimeMain`）。
 
 ```text
-CdcRuntimeMain
+CaptureMain (pekko-cdc-capture x1)
+  -> CdcCaptureRuntime -> SharedMySQLCapture -> Capture Log L
+
+WorkerMain (pekko-cdc-worker >= 2)
   -> CdcPlatformRuntime
   -> CdcBootstrapKernel.start
-       -> MySQLCaptureStore.initialize
-       -> SharedMySQLCapture
-       -> SharedMySQLCapture.start
+       -> CdcCaptureRegistry
+            -> MySQLCaptureStore.initialize
+            -> SharedMySQLCapture.start
 ```
 
 `SharedMySQLCapture` 负责三件事。
@@ -92,7 +95,7 @@ sequenceDiagram
 
 ## 3. TableActor 是状态边界，不是线程
 
-本文把 TableActor 作为架构角色。当前代码中，它由 `CdcTaskStore`、`BootstrapRunner`、`BootstrapJournal` 和有界 Runtime worker 共同实现。
+本文把 TableActor 作为表级生命周期边界。当前代码中，它由 `CdcTaskStore`、`BootstrapJournal` 和有界 Runtime worker 协作管理；全量与追赶期由 `BootstrapRunner` 推进，进入 `STREAMING` 后由 `TableCdcGraphRuntime` 背后的 `TableCdcGraph`（以及对应的 `TableActor`）独立物化消费 `L` 并完成 `Sink → Journal → ACK`。
 
 表级状态包括：
 
@@ -159,8 +162,11 @@ stateDiagram-v2
 
 ## 源码入口
 
-- [`CdcBootstrapKernel.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/b342a5b/common/src/main/scala/cn/xuyinyin/magic/cdc/platform/CdcBootstrapKernel.scala)
-- [`SharedMySQLCapture.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/b342a5b/common/src/main/scala/cn/xuyinyin/magic/connectors/mysql/source/capture/SharedMySQLCapture.scala)
-- [`CdcTaskStore.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/b342a5b/common/src/main/scala/cn/xuyinyin/magic/cdc/platform/CdcTaskStore.scala)
+- [`CdcBootstrapKernel.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/73d7145/common/src/main/scala/cn/xuyinyin/magic/cdc/platform/CdcBootstrapKernel.scala)
+- [`CdcCaptureRegistry.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/73d7145/common/src/main/scala/cn/xuyinyin/magic/cdc/platform/CdcCaptureRegistry.scala)
+- [`SharedMySQLCapture.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/73d7145/common/src/main/scala/cn/xuyinyin/magic/connectors/mysql/source/capture/SharedMySQLCapture.scala)
+- [`CdcTaskStore.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/73d7145/common/src/main/scala/cn/xuyinyin/magic/cdc/platform/CdcTaskStore.scala)
+- [`TableCdcGraph.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/73d7145/common/src/main/scala/cn/xuyinyin/magic/cdc/stream/TableCdcGraph.scala)
+- [`TableCdcGraphRuntime.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/73d7145/common/src/main/scala/cn/xuyinyin/magic/cdc/stream/TableCdcGraphRuntime.scala)
 
 验证矩阵、失败材料和版本档案见[独立验证页](/pekko-cdc-series/verification/)。

@@ -8,14 +8,14 @@ categories: [Pekko]
 tags: [CDC, Pekko, MySQL, Flink CDC, 架构比较]
 mermaid: true
 math: true
-last_modified_at: 2026-11-30
+last_modified_at: 2026-12-03
 ---
 
 `orders_06` 在一个已经运行的 MySQL capture 中加入。它要先同步已有数据，初始化期间继续接收 UPDATE 和 DELETE，追到可发布边界后进入持续同步。
 
 本文不讨论“哪个框架更强”。只比较一件事：**同一张表的状态、资源和恢复责任分别由 Pekko 和 Flink CDC 的哪个组件承担。**
 
-对照源码固定为 Pekko `b342a5b` 和 Flink CDC `release-3.6.0`。本文没有在相同硬件、相同 Sink 和相同故障点上重跑 Flink，因此不提供性能结论。
+对照源码固定为 Pekko `73d7145` 和 Flink CDC `release-3.6.0`。本文没有在相同硬件、相同 Sink 和相同故障点上重跑 Flink，因此不提供性能结论。
 
 ## 1. 同一业务案例
 
