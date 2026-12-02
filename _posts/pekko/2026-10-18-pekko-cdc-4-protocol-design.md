@@ -149,7 +149,7 @@ stateDiagram-v2
 
 初始化期间取消 `orders_06` 时，系统不能只删除任务行。它需要停止该表的快照、回填和目标发布，保留已经写入的证据，并确认该表不会继续被 L dispatcher 唤醒。
 
-Schema 变化也不能只看当前表结构。快照 page、L GROUP 和目标 writer 可能处于不同时间点。当前协议要求把 Schema identity 绑定到窗口和 GROUP，旧 Schema 数据还在 writer 缓冲时发生 DDL 的场景需要单独验证。
+Schema 变化也不能只看当前表结构。快照 page、L GROUP 和目标 writer 可能处于不同时间点。当前协议把 Schema identity 绑定到窗口和 GROUP，并由 `CdcSchemaEvolution` / `CdcSchemaEvolutionExecutor` 提供 Fail-Closed 的在线 DDL 规划与幂等执行：只对无损增量变更（新增可空/默认值列、安全类型拓宽、`NOT NULL → NULL` 放宽）生成在线 `ALTER TABLE` 并写入 `pekko_cdc_schema_evolutions_v1` 审计表；主键变更、类型缩窄、字符集变更、无默认值 `NOT NULL` 列以及默认关闭的 `DROP COLUMN` 一律拒绝并安全暂停。旧 Schema 数据仍在 writer 缓冲时发生并发 DDL 的端到端窗口仍需单独验证。
 
 ## 8. 真实验证范围
 
@@ -161,8 +161,9 @@ Schema 变化也不能只看当前表结构。快照 page、L GROUP 和目标 wr
 
 ## 源码入口
 
-- [`BootstrapRunner.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/73d7145/common/src/main/scala/cn/xuyinyin/magic/cdc/bootstrap/BootstrapRunner.scala)
-- [`BootstrapAuditor.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/73d7145/common/src/main/scala/cn/xuyinyin/magic/cdc/bootstrap/BootstrapAuditor.scala)
-- [`BootstrapSnapshot.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/73d7145/common/src/main/scala/cn/xuyinyin/magic/cdc/bootstrap/BootstrapSnapshot.scala)
-- [`SnapshotSplitState.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/73d7145/common/src/main/scala/cn/xuyinyin/magic/cdc/snapshot/SnapshotSplitState.scala)
-- [`BootstrapProtocol.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/73d7145/common/src/main/scala/cn/xuyinyin/magic/cdc/bootstrap/BootstrapProtocol.scala)
+- [`BootstrapRunner.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/b3622c8/common/src/main/scala/cn/xuyinyin/magic/cdc/bootstrap/BootstrapRunner.scala)
+- [`BootstrapAuditor.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/b3622c8/common/src/main/scala/cn/xuyinyin/magic/cdc/bootstrap/BootstrapAuditor.scala)
+- [`BootstrapSnapshot.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/b3622c8/common/src/main/scala/cn/xuyinyin/magic/cdc/bootstrap/BootstrapSnapshot.scala)
+- [`CdcSchemaEvolution.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/b3622c8/common/src/main/scala/cn/xuyinyin/magic/cdc/schema/CdcSchemaEvolution.scala)
+- [`SnapshotSplitState.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/b3622c8/common/src/main/scala/cn/xuyinyin/magic/cdc/snapshot/SnapshotSplitState.scala)
+- [`BootstrapProtocol.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/b3622c8/common/src/main/scala/cn/xuyinyin/magic/cdc/bootstrap/BootstrapProtocol.scala)

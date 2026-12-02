@@ -154,9 +154,9 @@ Reader 身份实验覆盖了同事务多行、同一行多次更新、主键 DEL
 
 ## 源码入口
 
-- [`SharedMySQLCapture.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/73d7145/common/src/main/scala/cn/xuyinyin/magic/connectors/mysql/source/capture/SharedMySQLCapture.scala)
-- [`MySQLCdcGroupAssembler.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/73d7145/common/src/main/scala/cn/xuyinyin/magic/connectors/mysql/source/MySQLCdcGroupAssembler.scala)
-- [`MySQLCaptureStore.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/73d7145/common/src/main/scala/cn/xuyinyin/magic/connectors/mysql/source/capture/MySQLCaptureStore.scala)
-- [`MySQLCdcApplyEngine.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/73d7145/common/src/main/scala/cn/xuyinyin/magic/connectors/mysql/sink/MySQLCdcApplyEngine.scala)
-- [`BootstrapJournal.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/73d7145/common/src/main/scala/cn/xuyinyin/magic/cdc/bootstrap/BootstrapJournal.scala)
-- [`TableCdcGraph.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/73d7145/common/src/main/scala/cn/xuyinyin/magic/cdc/stream/TableCdcGraph.scala)
+- [`SharedMySQLCapture.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/b3622c8/common/src/main/scala/cn/xuyinyin/magic/connectors/mysql/source/capture/SharedMySQLCapture.scala)
+- [`MySQLCdcGroupAssembler.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/b3622c8/common/src/main/scala/cn/xuyinyin/magic/connectors/mysql/source/MySQLCdcGroupAssembler.scala)
+- [`MySQLCaptureStore.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/b3622c8/common/src/main/scala/cn/xuyinyin/magic/connectors/mysql/source/capture/MySQLCaptureStore.scala)
+- [`MySQLCdcApplyEngine.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/b3622c8/common/src/main/scala/cn/xuyinyin/magic/connectors/mysql/sink/MySQLCdcApplyEngine.scala)
+- [`BootstrapJournal.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/b3622c8/common/src/main/scala/cn/xuyinyin/magic/cdc/bootstrap/BootstrapJournal.scala)
+- [`TableCdcGraph.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/b3622c8/common/src/main/scala/cn/xuyinyin/magic/cdc/stream/TableCdcGraph.scala)

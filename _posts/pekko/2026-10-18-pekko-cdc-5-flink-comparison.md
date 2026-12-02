@@ -15,7 +15,7 @@ last_modified_at: 2026-12-03
 
 本文不讨论“哪个框架更强”。只比较一件事：**同一张表的状态、资源和恢复责任分别由 Pekko 和 Flink CDC 的哪个组件承担。**
 
-对照源码固定为 Pekko `73d7145` 和 Flink CDC `release-3.6.0`。本文没有在相同硬件、相同 Sink 和相同故障点上重跑 Flink，因此不提供性能结论。
+对照源码固定为 Pekko `b3622c8` 和 Flink CDC `release-3.6.0`。本文没有在相同硬件、相同 Sink 和相同故障点上重跑 Flink，因此不提供性能结论。
 
 ## 1. 同一业务案例
 
@@ -100,7 +100,8 @@ Flink 的 Checkpoint 由 Job 运行时统一保存 Source 状态和下游状态�
 | 表级恢复 | Journal、Checkpoint、T/J/D | Checkpoint 中的 SourceReader / Enumerator 状态 |
 | 任务取消 | 表级 STOP、K 和资源排空 | 由 Job 或 Source 变更路径处理 |
 | 目标幂等 | group ledger | 取决于下游 Sink 和提交协议 |
-| 资源准入 | grant、snapshot/tail worker 上限 | parallelism、slot 和 backpressure |
+| 资源准入 | grant、snapshot/tail worker 上限与角色隔离连接池 `CdcConnectionPool` | parallelism、slot 和 backpressure |
+| 在线 DDL | `CdcSchemaEvolution`（无损增量在线演进，不安全变更 Fail-Closed） | SchemaOperator / SchemaRegistry |
 | 运维快照 | captureEpoch + 表级 Checkpoint 引用 | Job Savepoint |
 
 这个表说明责任位置，不代表两套系统拥有相同的端到端语义。
