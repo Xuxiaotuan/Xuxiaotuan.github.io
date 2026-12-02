@@ -95,7 +95,7 @@ sequenceDiagram
 
 ## 3. TableActor 是状态边界，不是线程
 
-本文把 TableActor 作为表级生命周期边界。当前代码中，它由 `CdcTaskStore`、`BootstrapJournal` 和有界 Runtime worker 协作管理；全量与追赶期由 `BootstrapRunner` 推进，进入 `STREAMING` 后由 `TableCdcGraphRuntime` 背后的 `TableCdcGraph`（以及对应的 `TableActor`）独立物化消费 `L` 并完成 `Sink → Journal → ACK`。
+本文把 TableActor 作为表级生命周期边界。当前代码中，它已经收敛为纯函数式 Pekko Typed Actor（`TableActor`：零 `synchronized`、零 `Await.result`，通过 `Behaviors.withTimers` 和 `context.pipeToSelf` 显式驱动 `Idle → Initializing → CatchingUp → Streaming → Paused → Stopping` 状态机），并由 `TableCdcSharding`（`EntityTypeKey[TableActor.Command]`）承接海量冷表——冷表未唤醒前占零内存，空闲表触发 `ClusterSharding.Passivate` 自动释放 `TableCdcGraph` 与堆内存，新消息到来时由集群透明重激活。
 
 表级状态包括：
 
@@ -162,12 +162,14 @@ stateDiagram-v2
 
 ## 源码入口
 
-- [`CdcBootstrapKernel.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/afe6dd6/common/src/main/scala/cn/xuyinyin/magic/cdc/platform/CdcBootstrapKernel.scala)
-- [`CdcCaptureRegistry.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/afe6dd6/common/src/main/scala/cn/xuyinyin/magic/cdc/platform/CdcCaptureRegistry.scala)
-- [`CdcConnectionPool.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/afe6dd6/common/src/main/scala/cn/xuyinyin/magic/cdc/platform/CdcConnectionPool.scala)
-- [`SharedMySQLCapture.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/afe6dd6/common/src/main/scala/cn/xuyinyin/magic/connectors/mysql/source/capture/SharedMySQLCapture.scala)
-- [`CdcTaskStore.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/afe6dd6/common/src/main/scala/cn/xuyinyin/magic/cdc/platform/CdcTaskStore.scala)
-- [`TableCdcGraph.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/afe6dd6/common/src/main/scala/cn/xuyinyin/magic/cdc/stream/TableCdcGraph.scala)
-- [`TableCdcGraphRuntime.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/afe6dd6/common/src/main/scala/cn/xuyinyin/magic/cdc/stream/TableCdcGraphRuntime.scala)
+- [`TableActor.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/6a53f92/common/src/main/scala/cn/xuyinyin/magic/cdc/stream/TableActor.scala)
+- [`TableCdcSharding.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/6a53f92/common/src/main/scala/cn/xuyinyin/magic/cdc/stream/TableCdcSharding.scala)
+- [`CdcBootstrapKernel.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/6a53f92/common/src/main/scala/cn/xuyinyin/magic/cdc/platform/CdcBootstrapKernel.scala)
+- [`CdcCaptureRegistry.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/6a53f92/common/src/main/scala/cn/xuyinyin/magic/cdc/platform/CdcCaptureRegistry.scala)
+- [`CdcConnectionPool.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/6a53f92/common/src/main/scala/cn/xuyinyin/magic/cdc/platform/CdcConnectionPool.scala)
+- [`SharedMySQLCapture.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/6a53f92/common/src/main/scala/cn/xuyinyin/magic/connectors/mysql/source/capture/SharedMySQLCapture.scala)
+- [`CdcTaskStore.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/6a53f92/common/src/main/scala/cn/xuyinyin/magic/cdc/platform/CdcTaskStore.scala)
+- [`TableCdcGraph.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/6a53f92/common/src/main/scala/cn/xuyinyin/magic/cdc/stream/TableCdcGraph.scala)
+- [`TableCdcGraphRuntime.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/6a53f92/common/src/main/scala/cn/xuyinyin/magic/cdc/stream/TableCdcGraphRuntime.scala)
 
 验证矩阵、失败材料和版本档案见[独立验证页](/pekko-cdc-series/verification/)。

@@ -132,7 +132,7 @@ Journal 和 D 的关系可重读
 Schema 与目标结构一致
 ```
 
-任何一项是 UNKNOWN，任务进入暂停。
+任何一项是 UNKNOWN，任务进入暂停。在 Pekko Streams 原生实现中，`UnifiedTableCdcStream` 将上述三个阶段统一表达为一条声明式背压流：`ParallelSnapshotSource(U) ++ FiniteReplaySource(B..F) ++ LiveTailSource(F..) → KillSwitches.single → OnlineDdlTableGraphEvolver → Sink(T) → Journal(J) → ACK(L)`，整张表的批转流与异常 Fail-Closed 暂停可在单一拓扑中完整阅读。
 
 ```mermaid
 stateDiagram-v2
@@ -161,11 +161,12 @@ Schema 变化也不能只看当前表结构。快照 page、L GROUP 和目标 wr
 
 ## 源码入口
 
-- [`BootstrapRunner.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/afe6dd6/common/src/main/scala/cn/xuyinyin/magic/cdc/bootstrap/BootstrapRunner.scala)
-- [`ParallelChunkSnapshotExecutor.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/afe6dd6/common/src/main/scala/cn/xuyinyin/magic/cdc/bootstrap/ParallelChunkSnapshotExecutor.scala)
-- [`BootstrapAuditor.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/afe6dd6/common/src/main/scala/cn/xuyinyin/magic/cdc/bootstrap/BootstrapAuditor.scala)
-- [`BootstrapSnapshot.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/afe6dd6/common/src/main/scala/cn/xuyinyin/magic/cdc/bootstrap/BootstrapSnapshot.scala)
-- [`CdcSchemaEvolution.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/afe6dd6/common/src/main/scala/cn/xuyinyin/magic/cdc/schema/CdcSchemaEvolution.scala)
-- [`OnlineDdlTableGraphEvolver.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/afe6dd6/common/src/main/scala/cn/xuyinyin/magic/cdc/schema/OnlineDdlTableGraphEvolver.scala)
-- [`SnapshotSplitState.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/afe6dd6/common/src/main/scala/cn/xuyinyin/magic/cdc/snapshot/SnapshotSplitState.scala)
-- [`BootstrapProtocol.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/afe6dd6/common/src/main/scala/cn/xuyinyin/magic/cdc/bootstrap/BootstrapProtocol.scala)
+- [`UnifiedTableCdcStream.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/6a53f92/common/src/main/scala/cn/xuyinyin/magic/cdc/stream/UnifiedTableCdcStream.scala)
+- [`BootstrapRunner.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/6a53f92/common/src/main/scala/cn/xuyinyin/magic/cdc/bootstrap/BootstrapRunner.scala)
+- [`ParallelChunkSnapshotExecutor.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/6a53f92/common/src/main/scala/cn/xuyinyin/magic/cdc/bootstrap/ParallelChunkSnapshotExecutor.scala)
+- [`BootstrapAuditor.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/6a53f92/common/src/main/scala/cn/xuyinyin/magic/cdc/bootstrap/BootstrapAuditor.scala)
+- [`BootstrapSnapshot.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/6a53f92/common/src/main/scala/cn/xuyinyin/magic/cdc/bootstrap/BootstrapSnapshot.scala)
+- [`CdcSchemaEvolution.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/6a53f92/common/src/main/scala/cn/xuyinyin/magic/cdc/schema/CdcSchemaEvolution.scala)
+- [`OnlineDdlTableGraphEvolver.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/6a53f92/common/src/main/scala/cn/xuyinyin/magic/cdc/schema/OnlineDdlTableGraphEvolver.scala)
+- [`SnapshotSplitState.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/6a53f92/common/src/main/scala/cn/xuyinyin/magic/cdc/snapshot/SnapshotSplitState.scala)
+- [`BootstrapProtocol.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/6a53f92/common/src/main/scala/cn/xuyinyin/magic/cdc/bootstrap/BootstrapProtocol.scala)

@@ -15,7 +15,7 @@ last_modified_at: 2026-12-03
 
 本文不讨论“哪个框架更强”。只比较一件事：**同一张表的状态、资源和恢复责任分别由 Pekko 和 Flink CDC 的哪个组件承担。**
 
-对照源码固定为 Pekko `afe6dd6` 和 Flink CDC `release-3.6.0`。本文补充了 Pekko 侧的本地可复现机制基准（H2 + 进程内流管线），但尚未在相同硬件、相同真实 MySQL Sink 和相同故障点上同场重跑 Flink，因此不给出跨框架绝对吞吐排名。
+对照源码固定为 Pekko `6a53f92` 和 Flink CDC `release-3.6.0`。本文补充了 Pekko 侧的本地可复现机制基准（H2 + 进程内流管线 + 单节点 Cluster Sharding），但尚未在相同硬件、相同真实 MySQL Sink 和相同故障点上同场重跑 Flink，因此不给出跨框架绝对吞吐排名。
 
 ## 1. 同一业务案例
 
@@ -94,9 +94,9 @@ Flink 的 Checkpoint 由 Job 运行时统一保存 Source 状态和下游状态�
 
 | 业务问题 | Pekko | Flink CDC 3.6.0 |
 |---|---|---|
-| 订阅意图 | B、generation、任务索引 | Source 配置与 Split 生命周期 |
+| 订阅意图 | B、generation、任务索引 + `TableCdcSharding` 按需激活与空闲 Passivation | Source 配置与 Split 生命周期 |
 | 快照拆分 | `BootstrapRunner` Chunk + `ParallelChunkSnapshotExecutor` 有界多 Chunk 并行 | Snapshot Split Assigner |
-| 快照到增量 | LOW/HIGH/F 和 L 回放 | Hybrid Split 与 binlog Split |
+| 快照到增量 | `UnifiedTableCdcStream`（`ParallelSnapshot ++ FiniteReplay(B..F) ++ LiveTail(F..)`） | Hybrid Split 与 binlog Split |
 | 表级恢复 | Journal、Checkpoint、T/J/D | Checkpoint 中的 SourceReader / Enumerator 状态 |
 | 任务取消 | 表级 STOP、K 和资源排空 | 由 Job 或 Source 变更路径处理 |
 | 目标幂等 | group ledger | 取决于下游 Sink 和提交协议 |
@@ -132,12 +132,14 @@ Pekko 的恢复需要重新组合 T、J、D、owner fence 和 L ACK ancestry。�
 
 Flink 通过 Checkpoint 把 Source split state 和下游状态放在统一快照中。它减少了业务代码手工组合多份证据的工作，但动态新增和取消表仍然要经过 Job 和 Source 运行时治理。
 
-## 6. 本地可复现机制基准（Pekko `afe6dd6`）
+## 6. 本地可复现机制基准（Pekko `6a53f92`）
 
-以下数据来自仓库内可直接重跑的自动化套件（`PekkoCdcE2EComparisonSpec` 与 `CdcThroughputBenchmarkSpec`，H2 内存库 + 进程内 `TableCdcGraph`），用于验证关键架构机制而非替代真实多节点生产压测：
+以下数据来自仓库内可直接重跑的自动化套件（`PekkoNativeCdcSpec`、`PekkoCdcE2EComparisonSpec` 与 `CdcThroughputBenchmarkSpec`，H2 内存库 + 进程内 `TableCdcGraph` + 单节点 `ClusterSharding`），用于验证关键架构机制而非替代真实多节点生产压测：
 
 | 验证维度 | 实验条件 | 实测结果 | 证明的机制结论 |
 |---|---|---|---|
+| Cluster Sharding + Passivation | `TableCdcSharding` 激活 `orders_06` → 空闲 250ms 自动 Passivate → 再次发送 `Start` | 实体自动停流释放并在下次消息到达时透明重激活（`activations: 1 → 2`） | 海量冷表可由 Pekko Cluster Sharding 原生承接，空闲零内存占用 |
+| 统一批转流声明式管道 | `UnifiedTableCdcStream` 串联 4 路并行快照 → `B..F` 回放 → `F..` 实时流 + 流中 DDL | 阶段顺序 `Initializing → CatchingUp → Streaming`，提交顺序严格 `T→J→ACK→DDL→T→J→ACK` | 单一 Pekko Streams 拓扑即可清晰表达全量转实时与在线 DDL |
 | 动态加表隔离度 | 10 张活跃 `TableCdcGraph` 运行中动态加入第 11 表 4 路并行快照（16k 行） | 已有 10 表提交延迟：加表前 P99 `3μs` → 快照中 P99 `4μs` | 新增表不重启 Reader，对已有流表几乎零抖动 |
 | 大表单表并行快照 | 20,000 行 / 20 Chunk，1 路串行 vs 4 路并行 | 串行 `363ms` → 4 路并行 `66ms`（**5.5x 加速**），Merkle root 字节级一致 | 并行快照不破坏 `completionRoot` 确定性证明 |
 | 控制面连接池化 | 300 次控制面查询，裸 `DriverManager` vs 角色隔离 `CdcConnectionPool` | `36ms` → `3ms`（**12x 提速**） | 角色隔离前提下消除高频协调短连接开销 |
@@ -178,8 +180,9 @@ Pekko 当前已经有真实材料支持：共享 Reader、表级状态、LOW/HIG
 
 ## 源码入口
 
-- [Pekko CDC 端到端对照与基准套件 (`PekkoCdcE2EComparisonSpec.scala`)](https://github.com/Xuxiaotuan/pekko-reference/blob/afe6dd6/common/src/test/scala/cn/xuyinyin/magic/cdc/platform/PekkoCdcE2EComparisonSpec.scala)
-- [Pekko CDC 吞吐基准 (`CdcThroughputBenchmarkSpec.scala`)](https://github.com/Xuxiaotuan/pekko-reference/blob/afe6dd6/common/src/test/scala/cn/xuyinyin/magic/cdc/platform/CdcThroughputBenchmarkSpec.scala)
+- [Pekko 原生 Actor / Stream / Sharding 套件 (`PekkoNativeCdcSpec.scala`)](https://github.com/Xuxiaotuan/pekko-reference/blob/6a53f92/common/src/test/scala/cn/xuyinyin/magic/cdc/stream/PekkoNativeCdcSpec.scala)
+- [Pekko CDC 端到端对照与基准套件 (`PekkoCdcE2EComparisonSpec.scala`)](https://github.com/Xuxiaotuan/pekko-reference/blob/6a53f92/common/src/test/scala/cn/xuyinyin/magic/cdc/platform/PekkoCdcE2EComparisonSpec.scala)
+- [Pekko CDC 吞吐基准 (`CdcThroughputBenchmarkSpec.scala`)](https://github.com/Xuxiaotuan/pekko-reference/blob/6a53f92/common/src/test/scala/cn/xuyinyin/magic/cdc/platform/CdcThroughputBenchmarkSpec.scala)
 - [Flink CDC 3.6.0 MySqlSourceEnumerator](https://github.com/apache/flink-cdc/blob/release-3.6.0/flink-cdc-connect/flink-cdc-source-connectors/flink-connector-mysql-cdc/src/main/java/org/apache/flink/cdc/connectors/mysql/source/enumerator/MySqlSourceEnumerator.java)
 - [Flink CDC 3.6.0 MySqlHybridSplitAssigner](https://github.com/apache/flink-cdc/blob/release-3.6.0/flink-cdc-connect/flink-cdc-source-connectors/flink-connector-mysql-cdc/src/main/java/org/apache/flink/cdc/connectors/mysql/source/assigners/MySqlHybridSplitAssigner.java)
 - [Flink Checkpoint](https://nightlies.apache.org/flink/flink-docs-stable/docs/ops/state/checkpoints/)
