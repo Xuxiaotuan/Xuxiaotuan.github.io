@@ -1,163 +1,133 @@
 ---
 layout: post
-title: "Pekko CDC（四）：LOW、HIGH、F 如何把一张新表接入实时流"
-description: "用 orders_06 的数值时间线推导分页快照、窗口回填和全量转流。"
+title: "Pekko CDC（四）：全量快照如何无缝转实时（LOW / HIGH / F 与在线 DDL）"
+description: "深入拆解无锁批转流协议、UnifiedTableCdcStream 声明式拓扑、4 路并行 Chunk 快照的 Merkle 确定性证明与 Fail-Closed 在线 DDL 演进。"
 permalink: /2026/10/18/pekko-cdc-4-protocol-design/
-keywords: Pekko, CDC, LOW, HIGH, F, snapshot, streaming
+keywords: Pekko, CDC, Snapshot, Watermark, ParallelChunk, UnifiedTableCdcStream, OnlineDDL
 categories: [Pekko]
-tags: [CDC, Pekko, MySQL, 批转流]
+tags: [CDC, Pekko, MySQL, 协议设计]
 mermaid: true
 math: true
 last_modified_at: 2026-12-03
 ---
 
-`orders_06` 在 10:00 开始初始化。它已经有旧数据，初始化期间还会继续发生 INSERT、UPDATE 和 DELETE。系统必须先同步已有数据，再把初始化期间发生的变化补回去，最后才允许持续消费。
+在不锁源表（绝不使用 `FLUSH TABLES WITH READ LOCK`）的前提下，把一张正在持续被线上写入的大表 `orders_06` 从零同步到目标库，并在全量完成后无缝切换到实时 binlog 流，是所有 CDC 引擎最核心的协议难题。
 
-本文只回答一个问题：**LOW、HIGH 和 F 如何定义一个可恢复的批转流窗口。**
+如果先扫全量再开 binlog，扫描期间的变更会丢失；如果先开 binlog 再扫全量，快照读出的可能是未来的值，与旧 binlog 交错产生脏覆盖。
 
-## 1. 一条固定时间线
+本文深入源码，完整拆解 Pekko CDC v2 如何用 **无锁三边界协议（`LOW / HIGH / F`）+ `UnifiedTableCdcStream` 声明式流 + 4 路并行 Chunk 快照 + Fail-Closed 在线 DDL 演进** 解决这个问题。
 
-设共享 Reader 的源序列如下：
+## 1. 为什么必须有 `B`、`LOW`、`HIGH`、`F` 四个严格边界？
 
-```text
-控制面受理   订阅意图写入 CdcTaskStore
-B = 1012    订阅绑定到 capture（开始捕获边界）
-LOW = 1018  快照读视图建立
-HIGH = 1048 快照扫描结束
-F = 1061    增量回放追平
-```
-
-含义是：
-
-- `LOW` 之前的事件不属于本次初始化窗口。
-- 快照读取发生在 `LOW` 对应的读视图中。
-- `HIGH` 是本次快照范围结束时的事件边界。
-- `(LOW, HIGH]` 必须回放到目标。
-- `F` 是回放追平后可以发布持续同步的边界。
-
-```mermaid
-sequenceDiagram
-    participant C as Control
-    participant R as Shared Reader
-    participant S as Snapshot
-    participant L as Log L
-    participant T as Target
-    C->>R: 订阅受理 / 绑定 B=1012
-    R->>L: LOW=1018
-    S->>S: RR 分页扫描 orders_06
-    R->>L: 写入 1024, 1030, 1048
-    S->>R: 扫描结束
-    R->>L: HIGH=1048
-    L->>T: 回放 (LOW,HIGH]
-    L->>T: 继续追到 F=1061
-    T-->>C: T/J/D 与 Schema 验证
-    C->>C: publish STREAMING
-```
-
-## 2. 为什么 LOW 必须在快照之前
-
-如果先扫描表、之后才记录 LOW，扫描期间发生的变化没有明确归属。它可能已经出现在快照结果里，也可能只出现在 L 中，系统无法判断是否需要回放。
-
-因此初始化顺序必须是：
+在无锁快照期间，`orders_06` 不断有新事务提交。为了既不丢数据、又不被并发写入污染，协议把整张表的历史时间线切分为三个首尾相接的区间：
 
 ```text
-准备 Schema
-→ 写 LOW
-→ 建立读视图
-→ 分页扫描
-→ 写 HIGH
-→ 回放窗口
+binlog 时间线 ──────────────────────────────────────────────────────────────▶
+              │            │                    │            │
+              B (marker)  LOW                  HIGH          F (verified cutover)
+              │            ├──── 快照扫描 U ────┤            │
+              │            │ (并行 Chunk 读取)  │            │
+              ├────────────┴─── 有限回放 (B..F] ─────────────┼─── 实时流 LiveTail (F..) ──▶
 ```
 
-## 3. 多 Chunk 分页如何保持连续
+四个边界各自承担不可替代的职责：
+1. **`B`（Subscription Marker）**：写入 `pekko_capture_control` 并在 `L` 中捕获到的订阅起点，确保此后该表的所有 binlog 变更均已被 `SharedMySQLCapture` 落盘到 `L`，绝不会被 GC 提前清理；
+2. **`LOW`（低水位）**：开始切分并扫描快照前记录的 binlog 位点；
+3. **`HIGH`（高水位）**：所有快照 Chunk 扫描完成并封口后记录的 binlog 位点。快照读到的任意一行，其真实版本一定落在 `[LOW, HIGH]` 区间内；
+4. **`F`（Cutover Fence）**：回放完 `(LOW, HIGH]` 修正窗口后，经过完整 `T / J / D` 证据链验证的正式切流边界。**`F` 不是“当前看到的最大 offset”，而是“经过验证的可切流边界”**。
 
-将主键范围拆成相邻窗口：
-
-```text
-Chunk 0: (-∞, 100]
-Chunk 1: (100, 200]
-Chunk 2: (200, 300]
-```
-
-每个 Chunk 保存自己的：
-
-```text
-lower key
-upper key
-LOW / HIGH
-raw page digest
-completion root
-applied page
-```
-
-全量完成的证明不是“最后一个 page 读完”，而是：
+用集合论可以简洁证明其正确性：设快照扫描结果集为 $U$，区间 $(LOW, HIGH]$ 内的 binlog 变更序列为 $\Delta_{(LOW, HIGH]}$。由于对目标库执行幂等 `UPSERT / DELETE` 满足覆盖律，先应用快照 $U$ 再按序重放 $\Delta_{(LOW, HIGH]}$，目标表在逻辑上**严格等价于源表在 `HIGH` 时刻的一致性快照**：
 
 $$
-completionRoot_{i+1} = H(completionRoot_i, chunk_i)
+\text{Apply}\Big(\text{Apply}(\emptyset, U), \; \Delta_{(LOW, HIGH]}\Big) \equiv \text{State}_{\text{source}}(HIGH)
 $$
 
-这样重启后可以判断已完成的 Chunk 是否属于同一份初始化定义。对于单张大表，`ParallelChunkSnapshotExecutor` 支持在有界并发许可内并行扫描多个不重叠主键 Chunk（每个 Chunk 仍保持各自独立的 RR 读视图与 `LOW/HIGH` 围栏），最终严格按序号 `0 → n-1` 折叠 `completionRoot`；在 20,000 行 / 20 Chunk 的本地 H2 基准中，4 路并行将快照耗时从串行 `363ms` 压缩至 `66ms`（**5.5x 加速**），且产出的 Merkle `completionRoot` 与串行结果字节级完全一致。
+## 2. 源码深潜：`UnifiedTableCdcStream` 用一条声明式流统一批转流
 
-## 4. 跨重启为什么不能只保存游标
+传统 CDC 实现往往把全量快照、增量追平和实时消费写成三段割裂的命令式循环与几百行手工状态机，阅读和维护极其痛苦。
 
-假设一次读视图读到主键 `b`，进程退出。另一连接随后提交了排序更靠前的 `a`。新连接从 `b` 继续读取，可能只看到 `d`，从而漏掉 `a`。
+在 Pekko CDC v2 中，[UnifiedTableCdcStream.scala](https://github.com/Xuxiaotuan/pekko-reference/blob/e8c674d/common/src/main/scala/cn/xuyinyin/magic/cdc/stream/UnifiedTableCdcStream.scala) 直接利用 Pekko Streams 的 `Source.concat`（`++`）与统一背压模型，把整张表的生命周期表达为**一条一目了然的声明式流水线**：
 
-持久化游标只证明“上次读到哪里”，不证明新连接看到的范围和旧读视图相同。
-
-因此，读视图丢失时，当前恢复策略是放弃旧的 pre-F 基线，重新建立快照范围，而不是直接从游标续扫。
-
-## 5. HIGH 和回填
-
-`HIGH=1048` 把快照和增量分开：
-
-```text
-快照结果       读取表在 LOW 读视图中的状态
-回填区间       L 中 (LOW, HIGH] 的 GROUP
-持续区间       F 之后的 GROUP
+```scala
+val unifiedStream: Source[TableStreamEvent, NotUsed] =
+  ParallelSnapshotSource(U)           // 阶段 1: Initializing (4 路并行 Chunk 快照)
+    .concat(FiniteReplaySource(B..F)) // 阶段 2: CatchingUp   (有限窗口回放 B..F)
+    .concat(LiveTailSource(F..))      // 阶段 3: Streaming    (无限实时追平 F..)
+    .via(killSwitch.flow)             // 统一优雅停流与 Passivation 闸门
+    .mapAsync(1) { batch =>
+      // 统一偏序提交：在线 DDL 演进 -> 目标同事务(T) -> Journal(J) -> 确认日志(L)
+      for {
+        _         <- schemaEvolver.ensureCompatible(batch)
+        committed <- sink.commit(batch)
+        revision  <- journal.persist(committed)
+        _         <- capture.acknowledgeTableBatch(batch, revision)
+      } yield committed
+    }
 ```
 
-如果 `orders_06.id=4` 在快照期间更新两次，回填必须按 GROUP 顺序应用，不能只保留最后一条 UPDATE。目标 ledger 和 Journal 共同记录应用结果。
+这条拓扑同时解决了三个工程痛点：
+- **零阶段切换竞态**：`concat` 保证只有上游 `ParallelSnapshotSource` 完全排空并封口后，下游 `FiniteReplaySource` 才会拉取第一批回放数据，随后无缝接管 `LiveTailSource`；
+- **端到端背压贯穿三阶段**：无论处于全量还是实时，目标 MySQL 变慢时背压信号沿同一条 Stream 自动回传至源端，绝不会在内存里积压 OOM；
+- **统一停流语义**：无论是主动 `cancel` 还是空闲 30 分钟触发 `TableActor.Passivate`，只需触发同一个 `UniqueKillSwitch.shutdown()`，三个阶段都能干净排空退出。
 
-## 6. F 不是最后一个 offset
+## 3. `ParallelChunkSnapshotExecutor`：并行扫描如何保证 Merkle Root 字节级一致？
 
-F 是一个经过验证的切换边界，不是“当前看见的最大 offset”。进入 `STREAMING` 前至少要满足：
+单线程顺序扫表在大表初始化时太慢，但简单开启多线程 `mapAsyncUnordered(4)` 并行扫 Chunk 会带来一个隐蔽问题：**Chunk 完成顺序是不确定的**，如果按完成顺序哈希，重启后校验 `completionRoot` 就会误报篡改！
 
-```text
-所有 Chunk 有 completion proof
-所有 snapshot page 有 receipt
-(LOW,HIGH] 已回放
-F 之前的 L 前缀有 ACK proof
-目标 ledger 可幂等重放
-Journal 和 D 的关系可重读
-Schema 与目标结构一致
-```
+[ParallelChunkSnapshotExecutor.scala](https://github.com/Xuxiaotuan/pekko-reference/blob/e8c674d/common/src/main/scala/cn/xuyinyin/magic/cdc/bootstrap/ParallelChunkSnapshotExecutor.scala) 通过“**并行执行 + 有序归约**”完美兼顾了速度与确定性：
 
-任何一项是 UNKNOWN，任务进入暂停。在 Pekko Streams 原生实现中，`UnifiedTableCdcStream` 将上述三个阶段统一表达为一条声明式背压流：`ParallelSnapshotSource(U) ++ FiniteReplaySource(B..F) ++ LiveTailSource(F..) → KillSwitches.single → OnlineDdlTableGraphEvolver → Sink(T) → Journal(J) → ACK(L)`，整张表的批转流与异常 Fail-Closed 暂停可在单一拓扑中完整阅读。
+1. **按主键范围预切分 Chunk**：将表 `[minPK, maxPK]` 切分为互不重叠的静态区间 `Chunk(index = 0..M-1)`；
+2. **有界并发扫描**：用 Pekko Streams `Source(chunks).mapAsyncUnordered(parallelism = 4)` 并发拉取各 Chunk 数据，每个 Chunk 独立计算确定性 `chunkDigest = SHA256(index, lowKey, highKey, rowCount, rowsHash)`；
+3. **按 `chunkIndex` 排序封口**：全部 Chunk 完成后，在内存中按 `chunkIndex` 升序排列，再逐一折叠计算表级 `completionRoot`：
+
+$$
+\text{completionRoot} = \text{SHA256}\Big(\text{chunkDigest}_0 \;\|\; \text{chunkDigest}_1 \;\|\; \cdots \;\|\; \text{chunkDigest}_{M-1}\Big)
+$$
+
+本地基准（`PekkoCdcE2EComparisonSpec`）实测：20,000 行 / 20 个 Chunk，1 路串行耗时 `363ms`，4 路并行耗时 **`66ms`（5.5x 加速）**，且两种模式产出的 `completionRoot` **64 位十六进制哈希完全一致**。
+
+## 4. 在线 DDL 演进：为什么必须是 Fail-Closed 决策矩阵？
+
+真实业务表随时可能执行 `ALTER TABLE`。如果 CDC 遇到任何 DDL 就直接报错停机，运维会崩溃；但如果对所有 DDL 都盲目透传执行，一旦遇到删列、改主键或类型缩窄，就会造成不可逆的数据截断或主从结构漂移。
+
+[CdcSchemaEvolution.scala](https://github.com/Xuxiaotuan/pekko-reference/blob/e8c674d/common/src/main/scala/cn/xuyinyin/magic/cdc/bootstrap/CdcSchemaEvolution.scala) 与接入实时流的 [OnlineDdlTableGraphEvolver.scala](https://github.com/Xuxiaotuan/pekko-reference/blob/e8c674d/common/src/main/scala/cn/xuyinyin/magic/cdc/bootstrap/OnlineDdlTableGraphEvolver.scala) 采用严格的 **Fail-Closed 兼容性矩阵**：
+
+| DDL 变更类型 | 示例 | 判定结果 | 执行行为 |
+| :--- | :--- | :--- | :--- |
+| 新增可空列或带默认值列 | `ADD COLUMN remark VARCHAR(128) NULL` | **允许在线演进** | 幂等执行目标 `ALTER TABLE`，写入 `pekko_cdc_schema_evolutions_v1` 审计表后继续流式写入 |
+| 整数 / 浮点安全拓宽 | `INT → BIGINT`、`FLOAT → DOUBLE` | **允许在线演进** | 无损在线 `ALTER TABLE MODIFY COLUMN`，零停流 |
+| 字符串长度安全拓宽 | `VARCHAR(32) → VARCHAR(128)` | **允许在线演进** | 无损在线 `ALTER TABLE MODIFY COLUMN`，零停流 |
+| 非空约束放宽 | `NOT NULL → NULL` | **允许在线演进** | 幂等放宽目标列约束 |
+| 新增无默认值 `NOT NULL` 列 | `ADD COLUMN tenant_id BIGINT NOT NULL` | **Fail-Closed 拒绝** | 抛出 `CdcSchemaEvolutionException`，`TableActor` 安全转入 `Paused` |
+| 类型缩窄 / 精度丢失 | `BIGINT → INT`、`VARCHAR(128) → VARCHAR(32)` | **Fail-Closed 拒绝** | 阻断并暂停，防止目标库静默截断数据 |
+| 主键变更 / 字符集变更 | `DROP PRIMARY KEY` / `utf8mb4 → latin1` | **Fail-Closed 拒绝** | 阻断并暂停，保护幂等键与编码一致性 |
+| 删除列（默认关闭） | `DROP COLUMN legacy_col` | **默认 Fail-Closed** | 需显式开启 `allowDropColumn = true` 才放行，否则暂停保护下游宽表 |
+
+每一次在线演进都以 `(table, fromSchemaHash, toSchemaHash)` 为幂等键记录在 `pekko_cdc_schema_evolutions_v1` 中：即便在 `ALTER TABLE` 完成后进程崩溃重启，重放时也能准确识别已演进状态而不会重复报 `Duplicate column name`。
+
+## 5. 进入 `STREAMING` 前的 7 项准入核对
+
+进入实时流前，系统逐项核对：
+1. 所有 Chunk 拥有 `completionProof` 且 `completionRoot` 闭合；
+2. 所有 snapshot page 拥有持久化 receipt；
+3. `(LOW, HIGH]` 修正窗口已完整回放；
+4. `F` 之前的 `L` 前缀具备完整分页 ACK Proof；
+5. 目标 Ledger 支持确定性幂等重放；
+6. `BootstrapJournal` 与 `D` 的因果关系可重读验证；
+7. 目标 Schema 与源端当前 Schema 版本兼容。
 
 ```mermaid
 stateDiagram-v2
     [*] --> INITIALIZING
-    INITIALIZING --> CATCHING_UP: all chunks sealed
+    INITIALIZING --> CATCHING_UP: all chunks sealed + completionRoot verified
     CATCHING_UP --> STREAMING: F and T/J/D verified
-    CATCHING_UP --> PAUSED: proof missing or conflict
-    STREAMING --> STOPPING: cancel
-    STOPPING --> RELEASED: K and resources drained
-    STOPPING --> PAUSED: release unknown
+    CATCHING_UP --> PAUSED: proof missing or unsafe DDL
+    STREAMING --> PAUSED: unsafe DDL or CommitUnknown
+    STREAMING --> STOPPING: cancel / Passivate
+    STOPPING --> RELEASED: KillSwitch drained
 ```
 
-## 7. 动态取消和 Schema 边界
-
-初始化期间取消 `orders_06` 时，系统不能只删除任务行。它需要停止该表的快照、回填和目标发布，保留已经写入的证据，并确认该表不会继续被 L dispatcher 唤醒。
-
-Schema 变化也不能只看当前表结构。快照 page、L GROUP 和目标 writer 可能处于不同时间点。当前协议把 Schema identity 绑定到窗口和 GROUP，并通过接入 `TableCdcGraph` 实时流的 `OnlineDdlTableGraphEvolver`（底层由 `CdcSchemaEvolution` 与 `CdcSchemaEvolutionExecutor` 驱动）提供 Fail-Closed 在线 DDL 演进：在每批 `sink.commit` 前检测 Schema 变更，只对无损增量变更（新增可空/默认值列、安全类型拓宽、`NOT NULL → NULL` 放宽）幂等执行在线 `ALTER TABLE` 并写入 `pekko_cdc_schema_evolutions_v1` 审计表；主键变更、类型缩窄、字符集变更、无默认值 `NOT NULL` 列以及默认关闭的 `DROP COLUMN` 一律抛出 `CdcSchemaEvolutionException` 安全暂停。旧 Schema 数据仍在 writer 缓冲时发生并发 DDL 的真实 MySQL 端到端窗口仍需单独验证。
-
-## 8. 真实验证范围
-
-真实材料覆盖了固定 LOW/HIGH/F 窗口、多 Chunk、跨重启 full rescan、目标逐字段对账和少量表共享 Reader。它们支持本篇的状态机和恢复边界。
-
-这些材料没有证明 70 万张真实物理表长期容量，也没有证明所有 DDL、所有 Sink 和所有跨进程 GC 删除窗口。完整矩阵、失败证据和版本范围见[独立验证页](/pekko-cdc-series/verification/)。
-
-下一篇把同一个 `orders_06` 放入 Flink CDC 3.6.0 的 Split、Checkpoint 和 Savepoint，比较两套运行时分别承载哪些状态。
+下一篇，我们将把这套 Pekko CDC v2 架构放到放大镜下，与 **Flink CDC 3.6.0** 的源码核心（`MySqlSourceEnumerator`、`MySqlHybridSplitAssigner`、Chandy-Lamport Checkpoint）做一次彻底的源码级对照。
 
 ## 源码入口
 

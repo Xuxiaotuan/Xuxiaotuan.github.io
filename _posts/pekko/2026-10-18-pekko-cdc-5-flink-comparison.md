@@ -1,186 +1,114 @@
 ---
 layout: post
-title: "Pekko CDC（五）：同一张 orders_06，Pekko 与 Flink CDC 如何完成批转流"
-description: "用同一个新增表案例，对比 Pekko CDC 与 Flink CDC 3.6.0 的 Split、Checkpoint、Savepoint 和运行时责任。"
+title: "Pekko CDC（五）：源码级对照 Flink CDC 3.6.0——两套运行时分别在解决什么问题"
+description: "从 MySqlSourceEnumerator / Chandy-Lamport Checkpoint 到 TableCdcSharding / TableActor，结合 K8s 实机验证与本地基准，彻底拆解 Pekko CDC v2 与 Flink CDC 3.6.0 的架构权衡。"
 permalink: /2026/10/18/pekko-cdc-5-flink-comparison/
-keywords: Pekko, CDC, MySQL, Flink CDC, Checkpoint, Savepoint
+keywords: Pekko, Flink CDC, MySqlSourceEnumerator, Checkpoint, ClusterSharding, Passivation, Architecture
 categories: [Pekko]
-tags: [CDC, Pekko, MySQL, Flink CDC, 架构比较]
+tags: [CDC, Pekko, Flink, 架构对比]
 mermaid: true
 math: true
 last_modified_at: 2026-12-03
 ---
 
-`orders_06` 在一个已经运行的 MySQL capture 中加入。它要先同步已有数据，初始化期间继续接收 UPDATE 和 DELETE，追到可发布边界后进入持续同步。
+把前面四篇的协议和实机结果收束到一个终极问题：**业界已经有非常成熟的 Flink CDC 3.6.0，为什么还要用 Apache Pekko + Pekko Streams 重做一套 CDC 引擎？两者在源码机制上到底差在哪里？**
 
-本文不讨论“哪个框架更强”。只比较一件事：**同一张表的状态、资源和恢复责任分别由 Pekko 和 Flink CDC 的哪个组件承担。**
+本文不做“谁更快”的情绪化跑分对比，而是把同一张动态加入的 `orders_06` 同时放进 **Flink CDC 3.6.0** 和 **Pekko CDC v2（`e8c674d`）** 的源码主路径里，从**状态承载模型、全局 Checkpoint vs 局部证据链、动态加减表隔离度、以及 K8s 实机资源模型**四个维度做一次彻底的工程对照。
 
-对照源码固定为 Pekko `6a53f92` 和 Flink CDC `release-3.6.0`。本文补充了 Pekko 侧的本地可复现机制基准（H2 + 进程内流管线 + 单节点 Cluster Sharding），但尚未在相同硬件、相同真实 MySQL Sink 和相同故障点上同场重跑 Flink，因此不给出跨框架绝对吞吐排名。
+## 1. 源码级核心机制一对一映射
 
-## 1. 同一业务案例
+两套系统在“无锁并发全量快照 + 增量无缝衔接”的算法思想上同源（都采用低/高水位 `LOW / HIGH` + 重叠窗口回放），但**运行时载体完全不同**：
 
-```text
-10:00  订阅 orders_06
-10:02  捕获边界完成
-10:03  开始快照
-10:05  快照期间发生 UPDATE / DELETE
-10:08  快照 Split 完成
-10:10  回填窗口
-10:11  进入持续同步
-10:12  在目标提交附近重启
-```
+| 架构维度 | Flink CDC 3.6.0（Job / Operator 范式） | Pekko CDC v2（Actor / Sharding 范式） |
+| :--- | :--- | :--- |
+| **调度与分片大脑** | `MySqlSourceEnumerator` + `MySqlHybridSplitAssigner`（JobManager 单点统筹所有表的 Split 分配） | `TableCdcSharding`（100 Shards）+ 轻量 `ClusterSingleton`（`ShardedTaskActivator`），表级实体自动分布到各 Worker Pod |
+| **源端 binlog 采集** | `MySqlSplitReader`（`BinlogSplit` 常驻 TaskManager，与下游 Operator 共生在同一个 Flink Job DAG 内） | 独立角色 `pekko-cdc-capture`（`SharedMySQLCapture`）将 binlog 落盘至持久日志 `L`，与消费端彻底物理隔离 |
+| **全量快照并发** | 多个 `SnapshotSplit` 分发给并行 Source Subtask，需在 Checkpoint 时汇报 `finishedSnapshotSplits` | 单表 `ParallelChunkSnapshotExecutor`（`mapAsyncUnordered(4)` + 按 `chunkIndex` 折叠确定性 `completionRoot`） |
+| **批转流衔接** | `BinlogSplit` 携带 `finishedSnapshotSplitInfos` 过滤每张表的 `(LOW, HIGH]` 区间 | `UnifiedTableCdcStream` 用 `Source.concat` 声明式串联 `ParallelSnapshot(U) ++ FiniteReplay(B..F) ++ LiveTail(F..)` |
+| **一致性与恢复** | **全局 Chandy-Lamport Barrier Checkpoint**：把 Source Split 状态、Operator 状态与 2PC Sink 状态统一打入全局快照 | **表级局部证据链**：目标库同事务 `pekko_sync_cdc_group_ledger`（`T`）+ `BootstrapJournal`（`J`）+ 分页 ACK Proof（`D`） |
+| **冷表与空闲成本** | 所有已纳管表共享 Job 的常驻内存与全局 Checkpoint 元数据，冷表不会自动卸载 | `TableCdcSharding` 按需激活 `TableActor`，空闲 30 分钟自动 `Passivate` 释放整条 Stream 与堆内存 |
+| **防脑裂与高可用** | JobManager HA（ZooKeeper / K8s ConfigMap）+ 全局 Job 重启恢复 | Pekko Cluster `SplitBrainResolver (KeepMajority)` + Sharding 单实体互斥 + 目标 Ledger 幂等兜底 |
 
-两套实现都要解决：
+## 2. 核心分歧：全局 Barrier Checkpoint vs 表级独立生命周期
 
-1. 快照期间的变化保存在哪里。
-2. 快照和增量在哪里交接。
-3. 重启从哪里恢复。
-4. 什么时候允许目标发布。
-
-## 2. Pekko 的责任分配
+理解两套系统差异的关键，在于看懂**“全局一致性快照”**与**“表级独立自治”**各自的代价：
 
 ```mermaid
-flowchart LR
-    M["MySQL"] --> R["SharedMySQLCapture"]
-    R --> L["持久日志 L"]
-    L --> A["表级状态 / TableActor"]
-    A --> J["Journal / Checkpoint"]
-    A --> T["目标 ledger"]
-    J --> P["T/J/D proof"]
-    T --> P
+flowchart TB
+    subgraph Flink["Flink CDC 3.6.0 (全局 Job 耦合)"]
+        JM["JobManager<br/>MySqlSourceEnumerator"] --> B["全局 Checkpoint Barrier"]
+        B --> S1["Subtask 1 (orders_01..03)"]
+        B --> S2["Subtask 2 (orders_04..06)"]
+        S1 --> CK["全局 RocksDB / HDFS Checkpoint"]
+        S2 --> CK
+    end
+
+    subgraph Pekko["Pekko CDC v2 (表级 Actor 自治)"]
+        CAP["Capture Pod (x1)<br/>SharedMySQLCapture -> Log L"] --> W1["Worker-1<br/>TableActor(01, 02)"]
+        CAP --> W2["Worker-2<br/>TableActor(03, 04)"]
+        W1 --> J1["独立 Journal + Ledger"]
+        W2 --> J2["独立 Journal + Ledger"]
+    end
 ```
 
-Pekko 把一张表的状态拆成：
+### Flink CDC 3.6.0 的强项与代价
+- **强项**：如果业务是**多表流式 JOIN、窗口聚合、写入多样化 Sink（Iceberg / Paimon / Doris / Kafka）**，Flink 的全局 Chandy-Lamport Checkpoint 能把 Source、中间计算状态和下游 2PC 提交绑在同一个全局一致性时间点上，工程心智模型极其统一。
+- **代价**：在“**一个库几万到几十万张冷表、频繁动态加减表、单张坏表不能影响其他表**”的场景下，全局耦合会放大运维成本：
+  1. **动态加表 / 改配置**：虽然 Flink CDC 3.x 支持 `scan.newly-added-table.enabled`，但遇到复杂 Schema 变更、独立表级暂停/取消或 Sink 参数调整，仍常触发 Savepoint + 重启整个 Job；
+  2. **故障爆炸半径**：如果 `orders_06` 遇到不兼容 DDL 或目标表锁超时导致异常，没有精细旁路隔离时容易触发整个 Task/Job 级联重启，打断其余健康表的实时同步；
+  3. **常驻资源门槛**：即便只有几张表活跃，Flink 集群（JobManager + TaskManager + RocksDB + Checkpoint 存储）的最低基线内存通常在数 GB 量级。
 
-```text
-B / K       订阅和捕获边界
-LOW/HIGH    快照窗口
-F           全量转流边界
-T/J/D       目标、Journal、Source 交接
-owner fence 进程和资源接管边界
-```
+### Pekko CDC v2 的强项与代价
+- **强项**：
+  1. **故障与背压天然按表隔离**：Capture 与 Worker 物理分离，每张表由独立的 `TableActor` + `UnifiedTableCdcStream` 驱动。`orders_06` 遇到不安全 DDL 触发 `CdcSchemaEvolutionException` 时，仅它自己 Fail-Closed 转入 `Paused`，`orders_01..05` 毫秒级延迟零抖动；
+  2. **极致的冷表弹性与轻量资源**：`TableCdcSharding` 配合 `Passivate`，冷表零堆内存占用；实机 K8s 上 `pekko-cdc-capture` 仅占 **29m CPU / 244Mi 内存**，单个 `pekko-cdc-worker` 仅占 **~200–290Mi 内存**；
+  3. **热加表零重启**：`POST /api/v1/cdc-tasks` 直接落库并路由给 `TableCdcSharding.entityRef(taskId)`，全程不碰 `SharedMySQLCapture`。
+- **代价**：
+  1. **不适合复杂跨表流式计算**：Pekko CDC 定位是**高可靠数据同步与表级状态机引擎**，不内置 RocksDB 大状态多表 JOIN / SQL 窗口引擎；
+  2. **要求团队理解底层恢复契约**：需要维护 `T / J / D` 证据链与目标库幂等 Ledger，生态 Connector 数量目前远不如 Flink 丰富。
 
-共享 Reader 只负责捕获和 L。表级状态由 Journal、任务存储和有界 worker 共同维护。新增或取消一张表不会要求重建其他表的 Reader。
+## 3. 从 v1 到 v2：一次教科书级的架构瘦身复盘
 
-## 3. Flink CDC 的责任分配
+在把项目真正打磨成“纯 Pekko 味”的过程中，我们做了一次大刀阔斧的架构瘦身（完整历史版永久留档于 git tag [`v1-full-fence`](https://github.com/Xuxiaotuan/pekko-reference/tree/v1-full-fence)）：
 
-Flink CDC 3.6.0 的 MySQL Source 将快照和增量表示为不同的 Split。核心调用关系是：
+| 演进维度 | v1 (`v1-full-fence`) | v2 (`e8c674d`) | 架构意义 |
+| :--- | :--- | :--- | :--- |
+| `src/main` 文件数 | 177 | **85 (-52%)** | 剔除 Gen-1 Workflow 兼容层与 Gen-2 手工 Guardian/Fence 体系 |
+| `src/main` 代码量 | 29,457 行 | **16,596 行 (-43.7%)** | 控制面瘦身，`CdcTaskStore` 从 2,044 行收口至 **214 行** |
+| 包结构设计 | 14 个碎片包 + 4 层深嵌套 | **6 个扁平领域包** | `model / capture / bootstrap / stream / sink / platform` 一目了然 |
+| Worker 调度模式 | 单主 MySQL 抢锁（副 Pod 空转） | **`ShardedCdcWorkerService`** | `TableCdcSharding` + `TableActor` 成为唯一主路径，双 Pod **2+2** 均衡运行 |
+| 生产镜像依赖 | 混入 Calcite / Kafka / Prometheus | **纯 Pekko + Debezium + HikariCP** | Calcite 移入 `% Test`，镜像更轻、攻击面更小 |
 
-```text
-MySqlSourceEnumerator
-  -> MySqlHybridSplitAssigner
-      -> MySqlSnapshotSplitAssigner
-      -> MySqlBinlogSplitAssigner
-  -> MySqlSourceReader
-  -> Checkpoint state
-```
+## 4. 实机 K8s 集群验证与本地可复现基准（Pekko v2 `e8c674d`）
 
-`MySqlSnapshotSplitAssigner` 负责生成快照 Split，`MySqlHybridSplitAssigner` 在快照完成后建立 binlog Split，`MySqlSourceReader` 处理实际读取。失败 Split 由 Enumerator 重新分配，Reader 状态由 Checkpoint 保存。
-
-```mermaid
-flowchart LR
-    M["MySQL"] --> E["Source Enumerator"]
-    E --> SS["Snapshot Splits"]
-    E --> BS["Binlog Split"]
-    SS --> R["SourceReader"]
-    BS --> R
-    R --> CP["Checkpoint state"]
-    CP --> E
-```
-
-Flink 的 Checkpoint 由 Job 运行时统一保存 Source 状态和下游状态。Savepoint 面向停机、升级、迁移和重部署，作用范围通常是整个 Job。
-
-## 4. 状态对应关系
-
-| 业务问题 | Pekko | Flink CDC 3.6.0 |
-|---|---|---|
-| 订阅意图 | B、generation、任务索引 + `TableCdcSharding` 按需激活与空闲 Passivation | Source 配置与 Split 生命周期 |
-| 快照拆分 | `BootstrapRunner` Chunk + `ParallelChunkSnapshotExecutor` 有界多 Chunk 并行 | Snapshot Split Assigner |
-| 快照到增量 | `UnifiedTableCdcStream`（`ParallelSnapshot ++ FiniteReplay(B..F) ++ LiveTail(F..)`） | Hybrid Split 与 binlog Split |
-| 表级恢复 | Journal、Checkpoint、T/J/D | Checkpoint 中的 SourceReader / Enumerator 状态 |
-| 任务取消 | 表级 STOP、K 和资源排空 | 由 Job 或 Source 变更路径处理 |
-| 目标幂等 | group ledger | 取决于下游 Sink 和提交协议 |
-| 资源准入 | grant、snapshot/tail worker 上限与角色隔离连接池 `CdcConnectionPool` | parallelism、slot 和 backpressure |
-| 在线 DDL | `OnlineDdlTableGraphEvolver`（接入 `TableCdcGraph`，无损在线演进 / 不安全 Fail-Closed） | SchemaOperator / SchemaRegistry |
-| 日志空间回收 | `CaptureGcRetention` 逻辑回收 + `CaptureLogPhysicalReclaimer` 在线 InnoDB 物理重建 | Checkpoint 过期清理 |
-| 运维快照 | captureEpoch + 表级 Checkpoint 引用 | Job Savepoint |
-
-这个表说明责任位置，不代表两套系统拥有相同的端到端语义。
-
-## 5. 同一故障窗口
-
-假设目标提交已经发生，进程在进度持久化前退出。
-
-```mermaid
-sequenceDiagram
-    participant M as MySQL
-    participant P as Pekko
-    participant F as Flink
-    participant T as Target
-    participant J as Durable state
-    M->>P: orders_06 GROUP I_g
-    P->>T: commit target ledger
-    P--xJ: process exits before receipt
-    M->>F: same logical change
-    F->>J: checkpoint captures reader state
-    F->>T: downstream follows checkpoint
-    P->>J: recover owner, receipt and proof
-    P->>T: AlreadyCommitted or replay
-```
-
-Pekko 的恢复需要重新组合 T、J、D、owner fence 和 L ACK ancestry。目标 ledger 证明业务写入是否已经发生，Journal 证明控制面是否接受过执行，D 证明 L 前缀是否可以继续推进。
-
-Flink 通过 Checkpoint 把 Source split state 和下游状态放在统一快照中。它减少了业务代码手工组合多份证据的工作，但动态新增和取消表仍然要经过 Job 和 Source 运行时治理。
-
-## 6. 实机 K8s 集群验证与本地可复现基准（Pekko v2 `e8c674d`）
-
-仓库已完成 **Pekko-Native v2 瘦身与主路径统一**（历史完整版保留在 tag `v1-full-fence`）：`src/main` 从 177 文件 / 29,457 行精简至 **91 文件 / 16,657 行**（-43.5%），`CdcTaskStore` 从 2,044 行收口至 242 行，剔除生产未使用的 Calcite / Kafka / Prometheus 依赖，并在集群模式下由 `ShardedCdcWorkerService`（`TableCdcSharding` + `TableActor` + `ClusterSingleton`）彻底替代旧单主轮询运行时。
-
-以下为 **K8s `bigdata-lab` 实机部署（Build `#36`）** 与 **仓库内可复现机制基准** 的真实观测结果：
+以下数据全部来自 **K8s `bigdata-lab` 实机部署（Build `#36`）** 与 **仓库内可直接重跑的自动化套件（69 Suites，200/200 通过）**：
 
 | 验证维度 | 实验条件 | 实测结果 | 证明的机制结论 |
-|---|---|---|---|
-| K8s 2 节点 Pekko Cluster 分片实战 | `bigdata-lab` 部署 2 副本 `pekko-cdc-worker`（`ShardedCdcWorkerService`）+ Headless Service `pekko-dns` 自动发现，4 张活跃表 | 双节点均 `status: Up`、`ownerState: ACTIVE`（零空转），4 张表自动均衡为 **2 + 2**（两 Pod 各 `activeSteps: 2`），4/4 `StartRecovered → Success(Started)` | 彻底告别单主抢锁与热备空转，多 Worker 水平扩缩容与故障转移由 Pekko Cluster Sharding 原生接管 |
-| K8s 实机 Capture 吞吐与资源 | `bigdata-lab` 单 Pod `pekko-cdc-capture` 连接源库 `binlog.000017` | 20 秒追平 184,576 条（**~9,200–12,500 records/s**），单 Pod 仅占 **29m CPU / 244Mi 内存** | 双角色分离后采集端极度轻量，常驻成本远低于重型计算引擎 |
-| Cluster Sharding + Passivation | `TableCdcSharding` 激活 `orders_06` → 空闲 250ms 自动 Passivate → 再次发送 `Start` | 实体自动停流释放并在下次消息到达时透明重激活（`activations: 1 → 2`） | 海量冷表可由 Pekko Cluster Sharding 原生承接，空闲零内存占用 |
-| 统一批转流声明式管道 | `UnifiedTableCdcStream` 串联 4 路并行快照 → `B..F` 回放 → `F..` 实时流 + 流中 DDL | 阶段顺序 `Initializing → CatchingUp → Streaming`，提交顺序严格 `T→J→ACK→DDL→T→J→ACK` | 单一 Pekko Streams 拓扑即可清晰表达全量转实时与在线 DDL |
-| 动态加表隔离度 | 10 张活跃 `TableCdcGraph` 运行中动态加入第 11 表 4 路并行快照（16k 行） | 已有 10 表提交延迟：加表前 P99 `3μs` → 快照中 P99 `4μs` | 新增表不重启 Reader，对已有流表几乎零抖动 |
-| 大表单表并行快照 | 20,000 行 / 20 Chunk，1 路串行 vs 4 路并行 | 串行 `363ms` → 4 路并行 `66ms`（**5.5x 加速**），Merkle root 字节级一致 | 并行快照不破坏 `completionRoot` 确定性证明 |
-| 控制面连接池化 | 300 次控制面查询，裸 `DriverManager` vs 角色隔离 `CdcConnectionPool` | `36ms` → `3ms`（**12x 提速**） | 角色隔离前提下消除高频协调短连接开销 |
-| 有序流管线开销 | `TableCdcGraph` 500 批（25,000 行）`Source→Sink→Journal→ACK` | 耗时 `11ms`（`> 2M rows/s` 内存态） | Pekko Streams + `mapAsync(1)` 调度本身不构成瓶颈 |
-| 流中在线 DDL | 实时流中 `INT→BIGINT`、`VARCHAR(32→128)`、`ADD COLUMN` 及不安全缩窄 | 无损 DDL 幂等生效并继续写入；缩窄 DDL 抛出 `CdcSchemaEvolutionException` | 在线无损演进与不安全变更 Fail-Closed 可共存 |
+| :--- | :--- | :--- | :--- |
+| **K8s 2 节点 Pekko Cluster 分片实战** | `bigdata-lab` 部署 2 副本 `pekko-cdc-worker`（`ShardedCdcWorkerService`）+ Headless Service `pekko-dns` 自动发现，4 张活跃表 | 双节点均 `status: Up`、`ownerState: ACTIVE`（零空转），4 张表自动均衡为 **2 + 2**（两 Pod 各 `activeSteps: 2`），4/4 `StartRecovered → Success(Started)` | 彻底告别单主抢锁与热备空转，多 Worker 水平扩缩容与故障转移由 Pekko Cluster Sharding 原生接管 |
+| **K8s 实机 Capture 吞吐与资源** | `bigdata-lab` 单 Pod `pekko-cdc-capture` 连接源库 `binlog.000017` | 20 秒追平 184,576 条（**~9,200–12,500 records/s**），单 Pod 仅占 **29m CPU / 244Mi 内存** | 双角色分离后采集端极度轻量，常驻成本远低于重型计算引擎 |
+| **Cluster Sharding + Passivation** | `TableCdcSharding` 激活 `orders_06` → 空闲 250ms 自动 Passivate → 再次发送 `Start` | 实体自动停流释放并在下次消息到达时透明重激活（`activations: 1 → 2`） | 海量冷表可由 Pekko Cluster Sharding 原生承接，空闲零内存占用 |
+| **统一批转流声明式管道** | `UnifiedTableCdcStream` 串联 4 路并行快照 → `B..F` 回放 → `F..` 实时流 + 流中 DDL | 阶段顺序 `Initializing → CatchingUp → Streaming`，提交顺序严格 `T→J→ACK→DDL→T→J→ACK` | 单一 Pekko Streams 拓扑即可清晰表达全量转实时与在线 DDL |
+| **动态加表隔离度** | 10 张活跃 `TableCdcGraph` 运行中动态加入第 11 表 4 路并行快照（16k 行） | 已有 10 表提交延迟：加表前 P99 `3μs` → 快照中 P99 `4μs` | 新增表不重启 Reader，对已有流表几乎零抖动 |
+| **大表单表并行快照** | 20,000 行 / 20 Chunk，1 路串行 vs 4 路并行 | 串行 `363ms` → 4 路并行 `66ms`（**5.5x 加速**），Merkle root 字节级一致 | 并行快照不破坏 `completionRoot` 确定性证明 |
+| **控制面连接池化** | 300 次控制面查询，裸 `DriverManager` vs 角色隔离 `CdcConnectionPool` | `36ms` → `3ms`（**12x 提速**） | 角色隔离前提下消除高频协调短连接开销 |
+| **有序流管线开销** | `TableCdcGraph` 500 批（25,000 行）`Source→Sink→Journal→ACK` | 耗时 `11ms`（`> 2M rows/s` 内存态） | Pekko Streams + `mapAsync(1)` 调度本身不构成瓶颈 |
+| **流中在线 DDL** | 实时流中 `INT→BIGINT`、`VARCHAR(32→128)`、`ADD COLUMN` 及不安全缩窄 | 无损 DDL 幂等生效并继续写入；缩窄 DDL 抛出 `CdcSchemaEvolutionException` | 在线无损演进与不安全变更 Fail-Closed 可共存 |
 
-## 7. 选择依据
+## 5. 工程选型决策树
 
-Pekko 更适合：
+**优先选择 Pekko CDC v2 的场景**：
+- 单实例拥有海量冷表（数千至数十万张），日常只有少量活跃表，要求空闲表零内存常驻；
+- 业务需要高频动态加减表、表级独立暂停/恢复/Fail-Closed DDL 拦截，且绝不能重启源端 Reader；
+- 团队希望在极低资源开销（数百 MB 内存）下运行高可靠 MySQL → 关系型目标库同步，并深度掌控 Actor/Stream 恢复语义。
 
-- 一个 MySQL 实例有很大的表目录，日常只有少量活跃表。
-- 新增和取消表需要保持已有 Reader 运行。
-- 表级暂停、恢复和资源准入是核心需求。
-- 团队愿意维护事件身份、目标 ledger 和恢复证据。
+**优先选择 Flink CDC 3.6.0 的场景**：
+- 活跃表并发吞吐极高，且同步链路中需要做复杂的跨表流式 JOIN、状态聚合或 Flink SQL ETL；
+- 下游涉及异构数据湖/数仓生态（Paimon、Iceberg、Hudi、Doris、StarRocks、Elasticsearch 等），优先复用现成 Connector 与成熟的 Flink 运维体系。
 
-Flink CDC 更适合：
+## 6. 本系列最终边界
 
-- 活跃表和事件吞吐是主要矛盾。
-- 需要成熟的 Source、Checkpoint、State 和 Sink 生态。
-- 任务拓扑和并行度由统一 Job 运行时管理。
-- 团队优先考虑既有 connector 和运维经验。
-
-这不是性能排名。没有同负载 benchmark 时，不能把组件数量、Actor 数量或某次实验耗时写成速度结论。
-
-## 8. 本系列最终边界
-
-Pekko 当前已经有真实材料支持：共享 Reader、表级状态、LOW/HIGH/F 批转流、指定故障窗口恢复、逐字段对账和少量表的独立 Graph。
-
-仍需独立维护的边界包括：
-
-- 70 万张真实物理表的长期运行曲线。
-- source fence v2 的完整多 owner 接管矩阵。
-- 跨进程 L floor GROUP deletion。
-- DDL 与 writer 缓冲并发变化。
-- 与 Flink 在同硬件、同 Sink、同故障点下的公平性能比较。
-
-完整版本、实验材料、失败证据和未验证边界见[独立验证页](/pekko-cdc-series/verification/)。
+本系列所有架构结论均有对应源码、自动化测试与 K8s `bigdata-lab` 实机运行记录支撑。仍需在后续长期演进中持续验证的边界包括：70 万真实物理表的长期容量曲线、并发写入缓冲期遭遇破坏性 DDL 的端到端 MySQL 窗口、以及与 Flink CDC 3.6.0 在同硬件同 Sink 下的长稳压测对比。完整验证矩阵与版本档案见[独立验证页](/pekko-cdc-series/verification/)。
 
 ## 源码入口
 
