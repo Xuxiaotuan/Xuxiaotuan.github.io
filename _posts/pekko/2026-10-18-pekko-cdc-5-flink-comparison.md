@@ -132,7 +132,7 @@ Pekko 的恢复需要重新组合 T、J、D、owner fence 和 L ACK ancestry。�
 
 Flink 通过 Checkpoint 把 Source split state 和下游状态放在统一快照中。它减少了业务代码手工组合多份证据的工作，但动态新增和取消表仍然要经过 Job 和 Source 运行时治理。
 
-## 6. 实机 K8s 集群验证与本地可复现基准（Pekko v2 `4ba6d56`）
+## 6. 实机 K8s 集群验证与本地可复现基准（Pekko v2 `e8c674d`）
 
 仓库已完成 **Pekko-Native v2 瘦身与主路径统一**（历史完整版保留在 tag `v1-full-fence`）：`src/main` 从 177 文件 / 29,457 行精简至 **91 文件 / 16,657 行**（-43.5%），`CdcTaskStore` 从 2,044 行收口至 242 行，剔除生产未使用的 Calcite / Kafka / Prometheus 依赖，并在集群模式下由 `ShardedCdcWorkerService`（`TableCdcSharding` + `TableActor` + `ClusterSingleton`）彻底替代旧单主轮询运行时。
 
@@ -184,11 +184,11 @@ Pekko 当前已经有真实材料支持：共享 Reader、表级状态、LOW/HIG
 
 ## 源码入口
 
-- [Pekko Cluster Sharding Worker 主路径 (`ShardedCdcWorkerService.scala`)](https://github.com/Xuxiaotuan/pekko-reference/blob/4ba6d56/common/src/main/scala/cn/xuyinyin/magic/cdc/runtime/ShardedCdcWorkerService.scala)
-- [Pekko 原生 Actor / Stream / Sharding 套件 (`PekkoNativeCdcSpec.scala`)](https://github.com/Xuxiaotuan/pekko-reference/blob/4ba6d56/common/src/test/scala/cn/xuyinyin/magic/cdc/stream/PekkoNativeCdcSpec.scala)
-- [Pekko CDC 端到端对照与基准套件 (`PekkoCdcE2EComparisonSpec.scala`)](https://github.com/Xuxiaotuan/pekko-reference/blob/4ba6d56/common/src/test/scala/cn/xuyinyin/magic/cdc/platform/PekkoCdcE2EComparisonSpec.scala)
-- [Pekko CDC 吞吐基准 (`CdcThroughputBenchmarkSpec.scala`)](https://github.com/Xuxiaotuan/pekko-reference/blob/4ba6d56/common/src/test/scala/cn/xuyinyin/magic/cdc/platform/CdcThroughputBenchmarkSpec.scala)
-- [K8s Worker Pekko Cluster 部署清单 (`application-cdc-worker.conf`)](https://github.com/Xuxiaotuan/pekko-reference/blob/4ba6d56/support/deploy/kubernetes/cdc-runtime/application-cdc-worker.conf)
+- [Pekko Cluster Sharding Worker 主路径 (`ShardedCdcWorkerService.scala`)](https://github.com/Xuxiaotuan/pekko-reference/blob/e8c674d/common/src/main/scala/cn/xuyinyin/magic/cdc/stream/ShardedCdcWorkerService.scala)
+- [Pekko 原生 Actor / Stream / Sharding 套件 (`PekkoNativeCdcSpec.scala`)](https://github.com/Xuxiaotuan/pekko-reference/blob/e8c674d/common/src/test/scala/cn/xuyinyin/magic/cdc/stream/PekkoNativeCdcSpec.scala)
+- [Pekko CDC 端到端对照与基准套件 (`PekkoCdcE2EComparisonSpec.scala`)](https://github.com/Xuxiaotuan/pekko-reference/blob/e8c674d/common/src/test/scala/cn/xuyinyin/magic/cdc/platform/PekkoCdcE2EComparisonSpec.scala)
+- [Pekko CDC 吞吐基准 (`CdcThroughputBenchmarkSpec.scala`)](https://github.com/Xuxiaotuan/pekko-reference/blob/e8c674d/common/src/test/scala/cn/xuyinyin/magic/cdc/platform/CdcThroughputBenchmarkSpec.scala)
+- [K8s Worker Pekko Cluster 部署清单 (`application-cdc-worker.conf`)](https://github.com/Xuxiaotuan/pekko-reference/blob/e8c674d/support/deploy/kubernetes/cdc-runtime/application-cdc-worker.conf)
 - [Flink CDC 3.6.0 MySqlSourceEnumerator](https://github.com/apache/flink-cdc/blob/release-3.6.0/flink-cdc-connect/flink-cdc-source-connectors/flink-connector-mysql-cdc/src/main/java/org/apache/flink/cdc/connectors/mysql/source/enumerator/MySqlSourceEnumerator.java)
 - [Flink CDC 3.6.0 MySqlHybridSplitAssigner](https://github.com/apache/flink-cdc/blob/release-3.6.0/flink-cdc-connect/flink-cdc-source-connectors/flink-connector-mysql-cdc/src/main/java/org/apache/flink/cdc/connectors/mysql/source/assigners/MySqlHybridSplitAssigner.java)
 - [Flink Checkpoint](https://nightlies.apache.org/flink/flink-docs-stable/docs/ops/state/checkpoints/)

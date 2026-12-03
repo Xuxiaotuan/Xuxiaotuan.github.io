@@ -147,7 +147,7 @@ stateDiagram-v2
 
 ## 5. 源码结论与实机验证边界
 
-源码层面，当前 v2 实现已完成 Pekko 原生化瘦身（历史完整版已留档为 `v1-full-fence`，`src/main` 从 177 文件 / 29,457 行精简至 **91 文件 / 16,657 行**，`CdcTaskStore` 从 2,044 行收口至 242 行），彻底把 capture 级 Reader、表级 `TableActor` / `TableCdcSharding` 和有界 worker 分开，并由 `ShardedCdcWorkerService` 彻底取代集群模式下的旧单主轮询运行时。在 `bigdata-lab` K8s 集群实机部署中，`pekko-cdc-capture`（1 Pod，29m CPU / 244Mi 内存）稳定连接 binlog 实时追平（实测 ~9,200–12,500 records/s），2 个 `pekko-cdc-worker` Pod 通过 Headless Service DNS 自动发现组成 2 节点 Pekko Cluster（双节点 `status: Up`、`ownerState: ACTIVE`，零空转热备），4 张活跃表经 `TableCdcSharding`（`rebalance-threshold = 1`）自动均衡为 **2 + 2** 分布在两个 Worker 上通过 `TableActor.StartRecovered` 沿持久化 Journal 游标无缝续跑，并启用 30 分钟空闲自动 Passivate。
+源码层面，当前 v2 实现已完成 Pekko 原生化瘦身（历史完整版已留档为 `v1-full-fence`，`src/main` 从 177 文件 / 29,457 行精简至 **85 文件 / 6 个扁平领域包（`model / capture / bootstrap / stream / sink / platform`）**，`CdcTaskStore` 从 2,044 行收口至 214 行），彻底把 capture 级 Reader、表级 `TableActor` / `TableCdcSharding` 和有界 worker 分开，并由 `ShardedCdcWorkerService` 彻底取代集群模式下的旧单主轮询运行时。在 `bigdata-lab` K8s 集群实机部署中，`pekko-cdc-capture`（1 Pod，29m CPU / 244Mi 内存）稳定连接 binlog 实时追平（实测 ~9,200–12,500 records/s），2 个 `pekko-cdc-worker` Pod 通过 Headless Service DNS 自动发现组成 2 节点 Pekko Cluster（双节点 `status: Up`、`ownerState: ACTIVE`，零空转热备），4 张活跃表经 `TableCdcSharding`（`rebalance-threshold = 1`）自动均衡为 **2 + 2** 分布在两个 Worker 上通过 `TableActor.StartRecovered` 沿持久化 Journal 游标无缝续跑，并启用 30 分钟空闲自动 Passivate。
 
 本篇不把以下目标写成已经完成的容量证明：
 
@@ -162,15 +162,15 @@ stateDiagram-v2
 
 ## 源码入口
 
-- [`ShardedCdcWorkerService.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/4ba6d56/common/src/main/scala/cn/xuyinyin/magic/cdc/runtime/ShardedCdcWorkerService.scala)
-- [`TableActor.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/4ba6d56/common/src/main/scala/cn/xuyinyin/magic/cdc/stream/TableActor.scala)
-- [`TableCdcSharding.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/4ba6d56/common/src/main/scala/cn/xuyinyin/magic/cdc/stream/TableCdcSharding.scala)
-- [`CdcBootstrapKernel.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/4ba6d56/common/src/main/scala/cn/xuyinyin/magic/cdc/platform/CdcBootstrapKernel.scala)
-- [`CdcCaptureRegistry.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/4ba6d56/common/src/main/scala/cn/xuyinyin/magic/cdc/platform/CdcCaptureRegistry.scala)
-- [`CdcConnectionPool.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/4ba6d56/common/src/main/scala/cn/xuyinyin/magic/cdc/platform/CdcConnectionPool.scala)
-- [`SharedMySQLCapture.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/4ba6d56/common/src/main/scala/cn/xuyinyin/magic/connectors/mysql/source/capture/SharedMySQLCapture.scala)
-- [`CdcTaskStore.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/4ba6d56/common/src/main/scala/cn/xuyinyin/magic/cdc/platform/CdcTaskStore.scala)
-- [`TableCdcGraph.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/4ba6d56/common/src/main/scala/cn/xuyinyin/magic/cdc/stream/TableCdcGraph.scala)
-- [`TableCdcGraphRuntime.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/4ba6d56/common/src/main/scala/cn/xuyinyin/magic/cdc/stream/TableCdcGraphRuntime.scala)
+- [`ShardedCdcWorkerService.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/e8c674d/common/src/main/scala/cn/xuyinyin/magic/cdc/stream/ShardedCdcWorkerService.scala)
+- [`TableActor.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/e8c674d/common/src/main/scala/cn/xuyinyin/magic/cdc/stream/TableActor.scala)
+- [`TableCdcSharding.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/e8c674d/common/src/main/scala/cn/xuyinyin/magic/cdc/stream/TableCdcSharding.scala)
+- [`CdcBootstrapKernel.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/e8c674d/common/src/main/scala/cn/xuyinyin/magic/cdc/platform/CdcBootstrapKernel.scala)
+- [`CdcCaptureRegistry.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/e8c674d/common/src/main/scala/cn/xuyinyin/magic/cdc/platform/CdcCaptureRegistry.scala)
+- [`CdcConnectionPool.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/e8c674d/common/src/main/scala/cn/xuyinyin/magic/cdc/platform/CdcConnectionPool.scala)
+- [`SharedMySQLCapture.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/e8c674d/common/src/main/scala/cn/xuyinyin/magic/cdc/capture/SharedMySQLCapture.scala)
+- [`CdcTaskStore.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/e8c674d/common/src/main/scala/cn/xuyinyin/magic/cdc/platform/CdcTaskStore.scala)
+- [`TableCdcGraph.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/e8c674d/common/src/main/scala/cn/xuyinyin/magic/cdc/stream/TableCdcGraph.scala)
+- [`TableCdcGraphRuntime.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/e8c674d/common/src/main/scala/cn/xuyinyin/magic/cdc/stream/TableCdcGraphRuntime.scala)
 
 验证矩阵、失败材料和版本档案见[独立验证页](/pekko-cdc-series/verification/)。
