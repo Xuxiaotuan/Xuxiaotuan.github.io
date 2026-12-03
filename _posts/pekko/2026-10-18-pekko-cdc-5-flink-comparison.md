@@ -91,12 +91,24 @@ flowchart TB
 | Worker 调度模式 | 单主 MySQL 抢锁（副 Pod 空转） | **`ShardedCdcWorkerService`** | `TableCdcSharding` + `TableActor` 成为唯一主路径，双 Pod **2+2** 均衡运行 |
 | 生产镜像依赖 | 混入 Calcite / Kafka / Prometheus | **纯 Pekko + Debezium + HikariCP** | Calcite 移入 `% Test`，镜像更轻、攻击面更小 |
 
-## 4. 实机 K8s 集群验证与本地可复现基准（Pekko v2 `e8c674d`）
+## 4. 实机 K8s 同节点资源对比与可复现“领域碾压”基准
 
-以下数据全部来自 **K8s `bigdata-lab` 实机部署（Build `#36`）** 与 **仓库内可直接重跑的自动化套件（69 Suites，200/200 通过）**：
+以下数据全部来自 **同一台 K8s 宿主机 `xjw`（`bigdata-lab` 命名空间）的实时 `kubectl top pods`** 与 **仓库内可直接重跑的自动化套件（`PekkoVsFlinkNicheBenchmarkSpec` / `PekkoNativeCdcSpec` / `PekkoCdcE2EComparisonSpec`）**：
+
+### 4.1 同宿主机 `xjw` 实机常驻资源正面对比（Pekko CDC v2 vs Flink）
+
+| 运行时（同集群 `bigdata-lab` / 同宿主机 `xjw` 实测） | Pod 拓扑 | 实测总内存 | 相对内存倍数 | 备注 |
+| :--- | :--- | ---: | ---: | :--- |
+| **Pekko CDC v2（连续运行 10h，0 重启）** | 1 Capture (`286Mi`) + 2 Worker (`308Mi` + `479Mi`) | **1,073 Mi (~1.05 GiB)** | **1.0x** | 完整 3 Pod 高可用 + 2+2 分片运行 |
+| **Flink 基础集群（同节点空闲基线）** | 1 JM (`860Mi`) + 2 TM (`650Mi` + `676Mi`) | **2,186 Mi (~2.13 GiB)** | **2.0x** | 空闲态内存已达 Pekko CDC 活跃态 2 倍 |
+| **Flink 1.20 + Paimon 生产集群（同节点）** | 1 JM (`2,745Mi`) + 2 TM (`1,253Mi` + `1,322Mi`) | **5,320 Mi (~5.20 GiB)** | **5.0x** | 常驻内存是 Pekko CDC v2 的 5 倍 |
+
+### 4.2 特定领域可复现基准（海量冷表 + 零爆炸半径 + 热加表）
 
 | 验证维度 | 实验条件 | 实测结果 | 证明的机制结论 |
 | :--- | :--- | :--- | :--- |
+| **10,000 冷表目录 + 按需分片激活** | `PekkoVsFlinkNicheBenchmarkSpec`：目录写入 10,000 张表，通过 `TableCdcSharding` 激活 20 张热表 | 目录写入 `186ms`；仅激活 20 个 Actor（**其余 9,980 冷表 = `0` Actor / `0` 堆内存**），冷→热首次激活 P99 **`318.61ms`** | 冷表目录规模与 JVM 堆内存彻底解耦，突破全局 Job 状态膨胀上限 |
+| **单表不安全 DDL 零爆炸半径** | `PekkoVsFlinkNicheBenchmarkSpec`：20 张健康表持续流式写入期间，`orders_bad` 第 5 批遭遇 `BIGINT→INT` 缩窄 | `orders_bad` 精准停在第 4 批 Fail-Closed 熔断；**20/20 健康表完成 1,000/1,000 批（`0%` 爆炸半径、`0` 次重启）** | 故障隔离粒度精确到单表，彻底消除全局 Job 级联重启 |
 | **K8s 2 节点 Pekko Cluster 分片实战** | `bigdata-lab` 部署 2 副本 `pekko-cdc-worker`（`ShardedCdcWorkerService`）+ Headless Service `pekko-dns` 自动发现，4 张活跃表 | 双节点均 `status: Up`、`ownerState: ACTIVE`（零空转），4 张表自动均衡为 **2 + 2**（两 Pod 各 `activeSteps: 2`），4/4 `StartRecovered → Success(Started)` | 彻底告别单主抢锁与热备空转，多 Worker 水平扩缩容与故障转移由 Pekko Cluster Sharding 原生接管 |
 | **K8s 实机 Capture 吞吐与资源** | `bigdata-lab` 单 Pod `pekko-cdc-capture` 连接源库 `binlog.000017` | 20 秒追平 184,576 条（**~9,200–12,500 records/s**），单 Pod 仅占 **29m CPU / 244Mi 内存** | 双角色分离后采集端极度轻量，常驻成本远低于重型计算引擎 |
 | **Cluster Sharding + Passivation** | `TableCdcSharding` 激活 `orders_06` → 空闲 250ms 自动 Passivate → 再次发送 `Start` | 实体自动停流释放并在下次消息到达时透明重激活（`activations: 1 → 2`） | 海量冷表可由 Pekko Cluster Sharding 原生承接，空闲零内存占用 |
@@ -124,6 +136,7 @@ flowchart TB
 
 ## 源码入口
 
+- [Pekko vs Flink 特定领域基准套件 (`PekkoVsFlinkNicheBenchmarkSpec.scala`)](https://github.com/Xuxiaotuan/pekko-reference/blob/fe2dc42/common/src/test/scala/cn/xuyinyin/magic/cdc/platform/PekkoVsFlinkNicheBenchmarkSpec.scala)
 - [Pekko Cluster Sharding Worker 主路径 (`ShardedCdcWorkerService.scala`)](https://github.com/Xuxiaotuan/pekko-reference/blob/e8c674d/common/src/main/scala/cn/xuyinyin/magic/cdc/stream/ShardedCdcWorkerService.scala)
 - [Pekko 原生 Actor / Stream / Sharding 套件 (`PekkoNativeCdcSpec.scala`)](https://github.com/Xuxiaotuan/pekko-reference/blob/e8c674d/common/src/test/scala/cn/xuyinyin/magic/cdc/stream/PekkoNativeCdcSpec.scala)
 - [Pekko CDC 端到端对照与基准套件 (`PekkoCdcE2EComparisonSpec.scala`)](https://github.com/Xuxiaotuan/pekko-reference/blob/e8c674d/common/src/test/scala/cn/xuyinyin/magic/cdc/platform/PekkoCdcE2EComparisonSpec.scala)
