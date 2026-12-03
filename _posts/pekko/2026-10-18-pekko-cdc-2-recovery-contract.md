@@ -11,6 +11,9 @@ math: true
 last_modified_at: 2026-12-03
 ---
 
+> **Pekko CDC 深度源码系列导航**（源码基线：[`e8c674d`](https://github.com/Xuxiaotuan/pekko-reference/tree/e8c674d) · 历史全量 Fence 归档：[`v1-full-fence`](https://github.com/Xuxiaotuan/pekko-reference/tree/v1-full-fence)）
+> [（一）Shared Reader 与 Cluster Sharding](/2026/10/18/pekko-cdc-1-resident-tasks/) · **（二）确定性身份与同事务 Ledger（本篇）** · [（三）6 崩溃切点与在线物理回收](/2026/10/18/pekko-cdc-3-mysql-journal-experiment/) · [（四）无锁批转流与在线 DDL](/2026/10/18/pekko-cdc-4-protocol-design/) · [（五）源码对照 Flink CDC 3.6.0](/2026/10/18/pekko-cdc-5-flink-comparison/)
+
 `orders_06.id=4` 在全量初始化期间发生了一次 UPDATE。Reader 收到了 Debezium 的 `SourceRecord`，目标库最终也出现了新值。但在分布式故障恢复语境下，**“目标库里看到了新值”远远不足以说明事件已被 CDC 正确接受**。
 
 如果在目标提交后、位点更新前进程崩溃，重启后重放同一批数据，系统必须能在不依赖“上次应该成功了”的猜测前提下，用确定性证据回答五个问题：
@@ -125,6 +128,12 @@ Source.unfoldAsync(cursor)(pullNextBatchFromL)
 - **因果序与主键依赖**：同一张表内，批次 `k+1` 可能更新批次 `k` 刚刚插入的主键；
 - **前缀 ACK 语义**：如果允许乱序确认 `L`，批次 `k+1` 先 ACK 而批次 `k` 崩溃，重启时游标越过 `k` 就会永久丢数。
 - **吞吐怎么扩展？** 跨表并行靠 `TableCdcSharding` 把不同表的 `TableActor` 打散到多个 Worker Pod 上，单表内的批处理靠批量 DML（`batchSize = 128`）摊薄网络 RTT。实测本地内存基准（`CdcThroughputBenchmarkSpec`）中，500 批共 25,000 行穿过整条 `mapAsync(1)` 管线仅耗时 **`11ms`**（`> 2M rows/s`），证明 Pekko Streams 串行调度本身完全不构成瓶颈。
+
+### 真实排雷复盘：为什么绝对不能用 `Map[PK, Row]` 合并同事务多行变更？
+
+做 CDC 批处理优化时，一个非常诱人的“小聪明”是把同一批次里针对同一个主键的多条变更用 `Map[PK, Row]` 合并成最后一条再写库。但在真实 MySQL 事务中，这种合并会直接破坏两个语义：
+1. **主键修改（`UPDATE orders SET id = 40 WHERE id = 4`）**：Debezium 会发射 `DELETE(id=4)` + `CREATE(id=40)` 两条有序事件；如果按主键哈希无序重排，下游可能先插入 `40` 再删 `4`，遇到唯一索引直接报错；
+2. **先 `UPDATE` 再 `DELETE` 紧接着 `INSERT` 复用主键**：合并后丢失中间 `DELETE` 的语义边界，若恰好命中 Ledger 摘要校验，重启重放会产生不一致的 `payloadDigest`。因此 `MySQLCdcGroupAssembler` 强制以 `Vector[MySQLCdcEnvelope]` 保留原始事件序列，只做顺序追加，不做破坏性折叠。
 
 ## 6. 实证边界
 

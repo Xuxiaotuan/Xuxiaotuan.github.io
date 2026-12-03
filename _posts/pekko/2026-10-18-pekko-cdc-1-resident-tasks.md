@@ -11,6 +11,9 @@ math: true
 last_modified_at: 2026-12-03
 ---
 
+> **Pekko CDC 深度源码系列导航**（源码基线：[`e8c674d`](https://github.com/Xuxiaotuan/pekko-reference/tree/e8c674d) · 历史全量 Fence 归档：[`v1-full-fence`](https://github.com/Xuxiaotuan/pekko-reference/tree/v1-full-fence)）
+> **（一）Shared Reader 与 Cluster Sharding（本篇）** · [（二）确定性身份与同事务 Ledger](/2026/10/18/pekko-cdc-2-recovery-contract/) · [（三）6 崩溃切点与在线物理回收](/2026/10/18/pekko-cdc-3-mysql-journal-experiment/) · [（四）无锁批转流与在线 DDL](/2026/10/18/pekko-cdc-4-protocol-design/) · [（五）源码对照 Flink CDC 3.6.0](/2026/10/18/pekko-cdc-5-flink-comparison/)
+
 一个 MySQL 实例有 70 多万张表，今天只同步 `orders_01` 到 `orders_05`，明天再增加 `orders_06` 和 `orders_07`。已有表继续追增量，新表先完成全量，再进入实时，整个过程不重启 Reader。
 
 这要求系统把三个数量彻底解耦：**目录里有多少张表、已经订阅多少张表、当前有多少张表正在消耗内存与数据库连接**，绝不能用同一个运行时对象表达。
@@ -187,7 +190,24 @@ pekko {
 
 实机验收（Build `#36`，commit `4ba6d56` → 6 包重构 `e8c674d`）中：
 - `pekko-cdc-capture`（1 Pod）：仅占用 **29m CPU / 244Mi 内存**，连接 `binlog.000017` 实测追平吞吐 **~9,200–12,500 records/s**（20 秒 184,576 条）。
-- `pekko-cdc-worker`（2 Pod）：`:8558/cluster/members` 实测双节点均为 `status: Up`、`unreachable: []`，`/api/v1/cdc-status` 返回双节点均为 `ownerState: ACTIVE`、`activeSteps: 2`，4 张活跃表完美 **2 + 2** 分布到两个 Pod 上全部 `StartRecovered → Success(Started)`，零空转热备。
+- `pekko-cdc-worker`（2 Pod）：`:8558/cluster/members` 实测双节点均为 `status: Up`、`unreachable: []`，`/api/v1/cdc-status` 返回双节点均为 `ownerState: ACTIVE`、`activeSteps: 2`，4 张活跃表完美 **2 + 2** 分布到两个 Pod 上全部 `StartRecovered → Success(Started)`，零空转热备：
+
+```json
+// Worker-1 (10.233.65.33) /api/v1/cdc-status
+{"activeSteps": 2, "enabled": true, "maxActiveSteps": 4, "ownerState": "ACTIVE", "reason": null}
+
+// Worker-2 (10.233.65.114) /api/v1/cdc-status
+{"activeSteps": 2, "enabled": true, "maxActiveSteps": 4, "ownerState": "ACTIVE", "reason": null}
+```
+
+### 真实排雷复盘：从“1 主 1 空转”到“真 2+2 分片”
+
+在早期 K8s 部署（Build `#33`）中，我们踩过一个非常隐蔽的架构坑：两个 Worker Pod 虽然同时 `Running`，但因为底层仍保留旧版 `CdcPlatformRuntime` 的 MySQL 单主锁 `pekko_cdc_owner_v1`，结果 Worker-1 抢到锁承接全部任务，Worker-2 每隔 1.25 秒都在打 `WARN: CDC owner admission rejected`，变成了一个**只烧内存不干活的假多活**。
+
+彻底根治靠三刀：
+1. 在集群模式下彻底删除 `CdcPlatformRuntime` 轮询主循环，由 `ShardedCdcWorkerService` 直接作为唯一入口；
+2. 把 `least-shard-allocation-strategy.rebalance-threshold` 从默认 `3` 调为 `1`，保证 4 张表在 2 个 Pod 上立刻触发均匀分布而非全挤在先启动的节点；
+3. 启动重连统一向 `TableCdcSharding` 发送 `TableActor.StartRecovered`（而非从 0 开始的 `Start`），让 `source_rows_p0` 等已有断点表无缝沿 `BootstrapJournal` 游标续跑。
 
 ## 5. 源码结论与验证边界
 

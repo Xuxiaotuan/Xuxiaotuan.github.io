@@ -11,6 +11,9 @@ math: true
 last_modified_at: 2026-12-03
 ---
 
+> **Pekko CDC 深度源码系列导航**（源码基线：[`e8c674d`](https://github.com/Xuxiaotuan/pekko-reference/tree/e8c674d) · 历史全量 Fence 归档：[`v1-full-fence`](https://github.com/Xuxiaotuan/pekko-reference/tree/v1-full-fence)）
+> [（一）Shared Reader 与 Cluster Sharding](/2026/10/18/pekko-cdc-1-resident-tasks/) · [（二）确定性身份与同事务 Ledger](/2026/10/18/pekko-cdc-2-recovery-contract/) · [（三）6 崩溃切点与在线物理回收](/2026/10/18/pekko-cdc-3-mysql-journal-experiment/) · [（四）无锁批转流与在线 DDL](/2026/10/18/pekko-cdc-4-protocol-design/) · **（五）源码对照 Flink CDC 3.6.0（本篇）**
+
 把前面四篇的协议和实机结果收束到一个终极问题：**业界已经有非常成熟的 Flink CDC 3.6.0，为什么还要用 Apache Pekko + Pekko Streams 重做一套 CDC 引擎？两者在源码机制上到底差在哪里？**
 
 本文不做“谁更快”的情绪化跑分对比，而是把同一张动态加入的 `orders_06` 同时放进 **Flink CDC 3.6.0** 和 **Pekko CDC v2（`e8c674d`）** 的源码主路径里，从**状态承载模型、全局 Checkpoint vs 局部证据链、动态加减表隔离度、以及 K8s 实机资源模型**四个维度做一次彻底的工程对照。
@@ -66,6 +69,15 @@ flowchart TB
 - **代价**：
   1. **不适合复杂跨表流式计算**：Pekko CDC 定位是**高可靠数据同步与表级状态机引擎**，不内置 RocksDB 大状态多表 JOIN / SQL 窗口引擎；
   2. **要求团队理解底层恢复契约**：需要维护 `T / J / D` 证据链与目标库幂等 Ledger，生态 Connector 数量目前远不如 Flink 丰富。
+
+### 四个典型故障场景下的真实表现对照
+
+| 故障场景 | Flink CDC 3.6.0 的行为与影响面 | Pekko CDC v2 的行为与影响面 |
+| :--- | :--- | :--- |
+| **`orders_06` 遇到不兼容 DDL（如删列/改主键）** | 若未配置旁路策略，异常冒泡触发 Task/Job 级联重启，波及同 Job 其余健康表 | 仅 `orders_06` 的 `TableActor` 抛 `CdcSchemaEvolutionException` 转 `Paused`，`orders_01..05` 零抖动继续流式写入 |
+| **单个目标表锁超时 / 写入变慢** | 慢 Sink 反压沿 DAG 回传，若同 Subtask 复用多表，可能拖慢共享信道的其他表并导致全局 Checkpoint 对齐超时 | 仅该表的 `TableCdcGraph` 背压暂停，`SharedMySQLCapture` 继续全速写 `L`，其余表延迟完全不受影响 |
+| **一个 Worker / TaskManager Pod 被 OOMKill** | 触发全局 Job 从最近一次 Checkpoint 回滚重算（全量受影响 Operator 重启） | 仅该 Pod 上的分片由 Pekko Cluster Sharding 迁移至健康 Worker，通过 `StartRecovered` 沿各表独立 Journal 游标精准续跑，另一 Worker 上的表完全无感知 |
+| **动态新增第 101 张表** | 需触发 `scan.newly-added-table` 并在某些拓扑/Sink 变更下做 Savepoint + 重启 | HTTP `POST /api/v1/cdc-tasks` 实时落库并唤醒一个新 `TableActor`，源端 Reader 零重启、已有表 P99 延迟 `3μs → 4μs` |
 
 ## 3. 从 v1 到 v2：一次教科书级的架构瘦身复盘
 

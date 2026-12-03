@@ -11,6 +11,9 @@ math: true
 last_modified_at: 2026-12-03
 ---
 
+> **Pekko CDC 深度源码系列导航**（源码基线：[`e8c674d`](https://github.com/Xuxiaotuan/pekko-reference/tree/e8c674d) · 历史全量 Fence 归档：[`v1-full-fence`](https://github.com/Xuxiaotuan/pekko-reference/tree/v1-full-fence)）
+> [（一）Shared Reader 与 Cluster Sharding](/2026/10/18/pekko-cdc-1-resident-tasks/) · [（二）确定性身份与同事务 Ledger](/2026/10/18/pekko-cdc-2-recovery-contract/) · **（三）6 崩溃切点与在线物理回收（本篇）** · [（四）无锁批转流与在线 DDL](/2026/10/18/pekko-cdc-4-protocol-design/) · [（五）源码对照 Flink CDC 3.6.0](/2026/10/18/pekko-cdc-5-flink-comparison/)
+
 分布式数据同步最危险的时刻，从来不是进程干脆利落地抛异常退出，而是**进程在 `COMMIT` 返回前失去响应（Commit-Unknown）**，或者**死在目标库 `T`、控制面 `J`、日志确认 `ACK(L)` 与 Debezium 位点 `D` 之间的缝隙里**。
 
 如果恢复逻辑靠“超时就当没提交重试”或“查不到错就当成功了继续往前走”，在真实生产环境里早晚会撞上双写或丢数。
@@ -100,6 +103,10 @@ $$
 ```sql
 ALTER TABLE pekko_capture_log ENGINE=InnoDB, ALGORITHM=INPLACE, LOCK=NONE;
 ```
+
+### 真实排雷复盘：为什么必须把物理回收放在逻辑 GC 进入 `DONE` 之后？
+
+如果把 `ALTER TABLE ... ENGINE=InnoDB` 做成独立的定时 Cron 盲跑，极易与正在执行的 `DELETE FROM pekko_capture_log WHERE seq <= ?` 撞上 MySQL Metadata Lock（MDL），导致 `SharedMySQLCapture` 的实时 `INSERT` 集体阻塞超时。将其严格编排在 `CdcGcCoordinator` 逻辑批次状态机进入 `DONE` 之后串行评估、再辅以冷却期与碎片率双重门槛，就能在不阻塞前台 binlog 写入的前提下稳定收回 `.ibd` 物理磁盘空间。
 
 ## 5. 架构演进：为什么 v2 把手工 MySQL Fence 交给 Pekko SBR？
 
