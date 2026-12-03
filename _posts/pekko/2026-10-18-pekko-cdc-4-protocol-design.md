@@ -161,12 +161,12 @@ Schema 变化也不能只看当前表结构。快照 page、L GROUP 和目标 wr
 
 ## 源码入口
 
-- [`UnifiedTableCdcStream.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/d3d07fd/common/src/main/scala/cn/xuyinyin/magic/cdc/stream/UnifiedTableCdcStream.scala)
-- [`BootstrapRunner.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/d3d07fd/common/src/main/scala/cn/xuyinyin/magic/cdc/bootstrap/BootstrapRunner.scala)
-- [`ParallelChunkSnapshotExecutor.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/d3d07fd/common/src/main/scala/cn/xuyinyin/magic/cdc/bootstrap/ParallelChunkSnapshotExecutor.scala)
-- [`BootstrapAuditor.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/d3d07fd/common/src/main/scala/cn/xuyinyin/magic/cdc/bootstrap/BootstrapAuditor.scala)
-- [`BootstrapSnapshot.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/d3d07fd/common/src/main/scala/cn/xuyinyin/magic/cdc/bootstrap/BootstrapSnapshot.scala)
-- [`CdcSchemaEvolution.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/d3d07fd/common/src/main/scala/cn/xuyinyin/magic/cdc/schema/CdcSchemaEvolution.scala)
-- [`OnlineDdlTableGraphEvolver.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/d3d07fd/common/src/main/scala/cn/xuyinyin/magic/cdc/schema/OnlineDdlTableGraphEvolver.scala)
+- [`UnifiedTableCdcStream.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/4ba6d56/common/src/main/scala/cn/xuyinyin/magic/cdc/stream/UnifiedTableCdcStream.scala)
+- [`BootstrapRunner.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/4ba6d56/common/src/main/scala/cn/xuyinyin/magic/cdc/bootstrap/BootstrapRunner.scala)
+- [`ParallelChunkSnapshotExecutor.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/4ba6d56/common/src/main/scala/cn/xuyinyin/magic/cdc/bootstrap/ParallelChunkSnapshotExecutor.scala)
+- [`BootstrapAuditor.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/4ba6d56/common/src/main/scala/cn/xuyinyin/magic/cdc/bootstrap/BootstrapAuditor.scala)
+- [`BootstrapSnapshot.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/4ba6d56/common/src/main/scala/cn/xuyinyin/magic/cdc/bootstrap/BootstrapSnapshot.scala)
+- [`CdcSchemaEvolution.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/4ba6d56/common/src/main/scala/cn/xuyinyin/magic/cdc/schema/CdcSchemaEvolution.scala)
+- [`OnlineDdlTableGraphEvolver.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/4ba6d56/common/src/main/scala/cn/xuyinyin/magic/cdc/schema/OnlineDdlTableGraphEvolver.scala)
 - [`SnapshotSplitState.scala` (`v1-full-fence` 归档)](https://github.com/Xuxiaotuan/pekko-reference/blob/v1-full-fence/common/src/main/scala/cn/xuyinyin/magic/cdc/snapshot/SnapshotSplitState.scala)
-- [`BootstrapProtocol.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/d3d07fd/common/src/main/scala/cn/xuyinyin/magic/cdc/bootstrap/BootstrapProtocol.scala)
+- [`BootstrapProtocol.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/4ba6d56/common/src/main/scala/cn/xuyinyin/magic/cdc/bootstrap/BootstrapProtocol.scala)
