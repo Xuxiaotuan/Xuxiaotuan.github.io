@@ -3,16 +3,16 @@ layout: page
 title: "Pekko CDC 系列：验证档案"
 description: "源码版本、真实实验、失败证据和未验证边界的独立索引。"
 permalink: /pekko-cdc-series/verification/
-last_modified_at: 2026-11-30
+last_modified_at: 2026-12-05
 ---
 
 这页保存系列文章引用的版本、实验和边界。文章正文负责解释机制，这页负责回答“在哪个版本、什么环境、跑了什么、结果是什么”。
 
-## 当前文章源码基线
+## 当前文章源码基线与 K8s 实机闭环
 
-正文当前使用 `pekko-reference` 的 `main` 分支提交 [`b342a5b`](https://github.com/Xuxiaotuan/pekko-reference/commit/b342a5b)。该提交包含 Runtime、Capture/Worker 结构、Table Graph 边界和当前测试设施。文章中的源码链接固定到该提交，避免分支后续变化影响阅读。
+正文当前对齐 `pekko-reference` 的 `main` 分支提交 [`3c5e9b2`](https://github.com/Xuxiaotuan/pekko-reference/commit/3c5e9b2)（三模块 `common / capture / worker` 编译隔离架构，线上 K8s `bigdata-lab` 运行镜像 `v1.0.0-rc1-8932316`）。文章中的源码链接固定到 `3c5e9b2`，避免分支后续变化影响阅读。
 
-Flink CDC 对照固定为 `release-3.6.0`。文章只做源码和运行时责任对照，没有把本系列实验写成 Flink 性能基准。
+Flink CDC 源码对照固定为 `release-3.6.0`，内存水位对照取自同一 `bigdata-lab` K8s 命名空间实测监控，专项隔离与冷目录基准由仓库内 [`PekkoVsFlinkNicheBenchmarkSpec.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/3c5e9b2/worker/src/test/scala/cn/xuyinyin/magic/cdc/worker/stream/PekkoVsFlinkNicheBenchmarkSpec.scala)、[`pareto-500-tables.py`](https://github.com/Xuxiaotuan/pekko-reference/blob/3c5e9b2/support/benchmark/pareto-500-tables.py) 与 [`k8s-chaos-verify.sh`](https://github.com/Xuxiaotuan/pekko-reference/blob/3c5e9b2/support/chaos/k8s-chaos-verify.sh) 可复现验证。
 
 ## 贯穿案例
 
@@ -67,13 +67,12 @@ Flink CDC 对照固定为 `release-3.6.0`。文章只做源码和运行时责任
 
 | 项目 | 当前状态 | 边界 |
 |---|---|---|
-| Shared Reader + 表级状态 | 已有单表和少量表真实材料 | 未证明 70 万张真实物理表长期运行 |
-| LOW/HIGH/F 批转流 | 固定窗口和少量表已验证 | 未覆盖所有隔离级别、DDL 和 Sink |
-| T/J/D 重放 | 指定提交结果未知窗口已验证 | 不等于所有外部 Sink 的统一语义 |
-| Graph 独立 materialize | 单表、少量表材料已归档 | Savepoint 协调仍需独立验证 |
-| source fence v2 / 多 owner | 保留失败与暂停证据 | 完整生产级接管矩阵未完成 |
-| L floor / GROUP deletion | namespace、pin 和阻断边界有材料 | 跨进程 GROUP deletion 证据不完整 |
-| 70 万目录元数据 | 有冷任务索引分页实验 | 不等于 70 万活跃物理表容量 |
+| `CaptureDomainSharding` 双副本热备 + 单源 Binlog | K8s `bigdata-lab` 双副本实测接管 `542ms`，`GET_LOCK` 会话级互斥 | 单 `captureId` 写吞吐受限于状态库 `L` 顺序写 IOPS |
+| 无锁并行快照 `SnapshotChunkWorker` + `(B, F]` 右覆盖 | 双 Worker Pod 实测 `128,000` 行扫写 `3.60s`（`35,585 rows/s`），支持复合/无符号主键与 `MySQL 1412` 切片重试 | `REPLAYING` 完成前目标表处于最终一致收敛过渡态 |
+| 双路增量（Artery 直推 + `L` 回退）与 `J` 写合并 | 5,000 行突发实测快路命中率 `94.59%`，`event_journal` 写入削减 `81.1%` | 不提供跨多张业务表的瞬时原子事务可见性 |
+| 流内多版本 Schema 与异构 Sink (`cdc.spi`) | 在线 `ADD COLUMN` 零停机切批演进，破坏性 DDL 单表 `PAUSED`（爆炸半径 `0%`）；内置 MySQL 与 PostgreSQL `UNNEST` Sink | 不内置跨流 SQL Join / 窗口聚合算子 |
+| `RANGE (seq)` $O(1)$ `DROP PARTITION` + 三层 Purge | `CaptureLogPartitionManager` 预分裂空 `p_max`、归档控制帧至 `pekko_capture_log_pinned` 后毫秒级摘除旧分区 | 长期 `PAUSED` 超配额（`128 MiB`）的表会被自动退订剥离 |
+| 10 万~70 万冷表目录与 `Passivate` 零堆驻留 | 冷目录分页压测 + 10,000 表仅激活 20 热表基准 + Artery `InspectActor` 零唤醒内省已验证 | 证明的是冷目录与执行资源解耦，不等于 70 万张物理表同时高频写入容量 |
 
 失败材料继续保留。安全暂停、`evidence_incomplete` 和权限/超时阻断不会被后续局部通过结果改写成端到端成功。
 

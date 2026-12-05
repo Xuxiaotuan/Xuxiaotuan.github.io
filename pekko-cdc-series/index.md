@@ -1,65 +1,46 @@
 ---
 layout: page
-title: "从 Flink CDC 到 Pekko：一张新表如何批转流"
-description: "五篇围绕 orders_06 的源码文章，解释 Shared Reader、事件身份、T/J/D、LOW/HIGH/F 和 Flink CDC 责任边界。"
+title: "从共享捕获到表级分片：Pekko CDC 内核设计与源码剖析"
+description: "五篇深入 Apache Pekko CDC 三模块内核与 bigdata-lab K8s 实机压测的架构专栏：单源共享捕获、跨回调主键配对、四状态域恢复与 RANGE O(1) 分区回收、无锁并行快照转流，以及与 Flink CDC 3.6 的源码级路线对照。"
 permalink: /pekko-cdc-series/
-last_modified_at: 2026-11-30
+last_modified_at: 2026-12-05
 mermaid: true
 math: true
 ---
 
-一个 MySQL 实例有 70 多万张表，今天同步五张，明天再增加两张。已有表继续追实时，新表先同步已有数据，再接入实时，过程中不重启 Shared Reader。
+一个 MySQL 实例里有几十万张表，业务按需挑出其中一部分，先无锁追平存量再持续同步增量，运行期间随时动态加表、暂停或重刷单表，且任意一张表遇到毒丸 DDL 不能拖停其他表——这是本系列五篇文章共同拆解的工程问题。
 
-这五篇文章只沿着一张表 `orders_06` 展开。每篇只回答一个问题，源码调用链和实验结果放在对应机制之后，版本日志、失败材料和完整矩阵集中在[独立验证档案](/pekko-cdc-series/verification/)。
+全文基于开源仓库 [`pekko-reference`](https://github.com/Xuxiaotuan/pekko-reference/tree/3c5e9b2) 物理拆分的 **`common`**（领域代数、共享日志 `L`、控制目录与 `cdc.spi` 扩展契约）、**`capture`**（独享 Debezium 与 Pekko HTTP 的捕获及全局控制面）、**`worker`**（零 HTTP / 零 Debezium 依赖的纯分片执行引擎）三个编译隔离模块展开，直接进入表结构、内存状态机与关键源码实现。历史版本日志、故障注入材料与验证范围统一归档在[独立验证档案](/pekko-cdc-series/verification/)。
 
-## 主线架构
+---
 
-```mermaid
-flowchart LR
-    M["一个 MySQL 实例"] --> R["SharedMySQLCapture"]
-    R --> L["持久日志 L"]
-    L --> W["有限 Worker"]
-    W --> A["表级状态 / TableActor"]
-    A --> C["LOW/HIGH/F + Checkpoint"]
-    C --> T["T/J/D 与目标 ledger"]
-```
+## 运行时结构与内置双层 Actor 控制台速览
 
-目录规模、Reader 数量和活动执行资源分别由三层表示：
+生产环境拆为两个职责严密隔离的集群角色：`pekko-cdc-capture` 负责持有单条源库 Binlog 连接写入按 `RANGE (seq)` 分区的共享日志 `pekko_capture_log`（下称 `L`），并对外提供全局 HTTP 控制面与双层 Actor 运行时控制台（`:8080/ui`）；`pekko-cdc-worker` 为纯计算分片节点，按表承载无锁并行全量扫描与增量落库（支持 MySQL 与 PostgreSQL `UNNEST`），运行期不含任何 `io.debezium` 或 `pekko-http` JAR。
 
-```text
-目录 N：可以很大
-已订阅 S：按业务需要变化
-活动 A(t)：受 snapshot / tail worker 上限约束
-```
+![Pekko CDC 分布式 Actor 分片架构与 D/L/J/T 四状态域](/assets/pekko-cdc-series/v5/arch-overview.svg)
 
-70 万是目录规模背景。本系列的机制验证使用一到三张表和固定故障窗口，不把样本外推为 70 万张真实活跃表容量证明。
+在 `bigdata-lab` Kubernetes 集群（`2 Capture + 2 Worker`）上，内置运行时控制台（`:8080/ui`）直接将物理角色 Pod、100 个分片路由与 `0 B JVM Heap` 钝化冷表池渲染为实时拓扑，并支持经 Artery TCP 非唤醒式内省热态 `TableActor`：
 
-## 五篇文章
+![Pekko CDC 集群物理 Pod 与 Actor 分片驻留实时控制台](/assets/pekko-cdc-series/v5/ui-cluster-topology.png)
 
-| 篇目 | 核心问题 | 读完应得到的判断 |
+这套结构刻意放弃了两件事：一是**不做跨表事务的瞬时原子可见**（同一源端事务改了两张表，目标端两张表由各自的 `TableActor` 独立落库，只保证单表内按主键因果有序与最终一致）；二是**不内置流式 SQL 算子图**（多流 Join、窗口聚合属于计算引擎的职责）。换来的是**单源只有一条 Binlog 连接、冷表零堆内存驻留、以及单表故障爆炸半径严格收敛为 0%**。
+
+---
+
+## 五篇目录与核心问题
+
+| 篇目 | 拆解的核心问题 | 涉及的核心结构与源码 |
 |---|---|---|
-| [一：一个 MySQL 实例为什么只需要一个 Shared Reader](/2026/10/18/pekko-cdc-1-resident-tasks/) | 目录、Reader 和活动任务如何分离 | 为什么新增和取消表不需要重启已有 Reader |
-| [二：一条 UPDATE 如何获得可恢复身份](/2026/10/18/pekko-cdc-2-recovery-contract/) | SourceRecord 如何穿过 L、T、J、D | 为什么 offset 本身不足以支持重放 |
-| [三：提交结果未知时，为什么只能暂停或重放](/2026/10/18/pekko-cdc-3-mysql-journal-experiment/) | T/J/D、Journal receipt 和 owner fence | 为什么 UNKNOWN 不能被普通重试覆盖 |
-| [四：LOW、HIGH、F 如何把一张新表接入实时流](/2026/10/18/pekko-cdc-4-protocol-design/) | 分页快照、窗口回填和全量转流 | 什么条件满足后才允许进入 STREAMING |
-| [五：同一张 orders_06，Pekko 与 Flink CDC 如何完成批转流](/2026/10/18/pekko-cdc-5-flink-comparison/) | 两套运行时分别承载哪些状态 | 哪些差异属于架构责任，哪些不能写成性能结论 |
+| **[一：从连接绑定到分片解耦：多表常驻 CDC 的执行模型与资源边界](/2026/10/18/pekko-cdc-1-resident-tasks/)** | 静态管道在多表常驻下哪里失配；`Capture`（采集+全局控制面）与无头部 `Worker` 如何通过 Artery 协同；单源 Binlog 怎么摆脱慢表反压，跨节点 `InspectActor` 如何做到对钝化冷表零唤醒内省 | `CaptureMain` · `WorkerMain` · `CaptureDomainSharding` · `SharedMySQLCapture` · `TableActor` · `TablePushProtocol` |
+| **[二：一条行变更的内核生命周期：事件组组装、双路队列与目标账本](/2026/10/18/pekko-cdc-2-recovery-contract/)** | 主键更新跨回调拆包怎么配对成不可变组 $I_g$；`CdcFastJson` 如何消除热路径 AST 分配；Artery 直推与持久日志 `L` 怎么靠单链表指针无锁切换；MySQL 与 PostgreSQL `UNNEST` 如何共享同一套幂等账本 | `MySQLCdcGroupAssembler` · `CdcFastJson` · `CaptureTableGraphAccess` · `MySQLCdcApplyEngine` · `PostgresSinkApplyEngine` |
+| **[三：跨存储域崩溃恢复与日志 Purge：T / J / D 对齐与 O(1) 分区回收](/2026/10/18/pekko-cdc-3-mysql-journal-experiment/)** | `T / J / D` 在宕机或 `08S01` 提交未知时怎么裁决；`Resync` 世代竞态与 `EventSourcedBehavior` 包重构迁移如何无损闭环；`RANGE (seq)` 滚动分区 `DROP PARTITION` 如何配合控制帧归档表实现 $O(1)$ 零碎片回收 | `CaptureLogPartitionManager` · `CaptureAckChainStore` · `BootstrapJournalProgressVerifier` · `LegacyBootstrapJournalMigration` |
+| **[四：无锁全量转流与多版本 Schema：从一致性快照切分到在线加列](/2026/10/18/pekko-cdc-4-protocol-design/)** | 跨连接 `REPEATABLE READ` 续扫游标为什么会漏行；跨节点并行直扫 + `(B, F]` 全镜像回放为何精确收敛；快照撞上并发 DDL 报 `MySQL 1412` 如何切片自愈；流内 `schemaId` 切批如何零停机加列 | `BootstrapSnapshot` · `SnapshotChunkWorker` · `OnlineDdlTableGraphEvolver` · `ExecutionFailure` (`1412`) |
+| **[五：路线裁决与实测对照：表级 Actor 状态机与 Flink CDC 全局 Barrier 算子图](/2026/10/18/pekko-cdc-5-flink-comparison/)** | Flink CDC 3.6 与本系统各自如何组织快照切分、水位合并、故障恢复与运行时拓扑监控；同 K8s 集群实测数据（`1.20 GiB` 常驻内存、`35,585 rows/s` 快照、`542ms` 接管、`0%` 毒丸连坐）背后的物理原因与选型边界 | `MySqlSourceEnumerator / MySqlSnapshotSplitReader` 对照 `CaptureDomainActor / TableActor / SnapshotChunkWorker` |
 
-## 阅读顺序
+---
 
-```text
-资源模型
-  ↓
-事件身份
-  ↓
-提交结果未知与恢复
-  ↓
-LOW/HIGH/F 批转流
-  ↓
-Pekko 与 Flink CDC 的责任边界
-```
+## 验证档案与开源仓库
 
-## 验证档案
-
-[查看源码版本、真实实验、失败证据和未验证边界](/pekko-cdc-series/verification/)
-
-当前文章源码基线是 `pekko-reference` 的 `main` 分支提交 [`b342a5b`](https://github.com/Xuxiaotuan/pekko-reference/commit/b342a5b)。Flink CDC 对照固定为 `release-3.6.0`。文章正文保留机制和结论，实验档案负责保存版本差异和历史失败。
+- **[查看源码版本、K8s 实机压测、历史失败证据与边界说明](/pekko-cdc-series/verification/)**
+- **源码仓库**：[`Xuxiaotuan/pekko-reference`](https://github.com/Xuxiaotuan/pekko-reference/tree/3c5e9b2)（当前系列正文固定基线提交 [`3c5e9b2`](https://github.com/Xuxiaotuan/pekko-reference/commit/3c5e9b2)，Flink CDC 源码对照固定为 `release-3.6.0`）。

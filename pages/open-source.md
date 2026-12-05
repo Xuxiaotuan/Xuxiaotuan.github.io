@@ -11,7 +11,7 @@ permalink: /open-source/
 
 ## 核心研究仓库
 
-- **[pekko-reference](https://github.com/Xuxiaotuan/pekko-reference)**：基于 Apache Pekko 1.1、Cluster Sharding 与 Pekko Streams 构建的表级自治 MySQL CDC 引擎（含 Shared Reader、确定性身份、T/J/D 恢复与在线 DDL）。配套阅读：[Pekko CDC 系列导读]({{ '/pekko-cdc-series/' | relative_url }})。
+- **[pekko-reference](https://github.com/Xuxiaotuan/pekko-reference)**：基于 Apache Pekko 1.1.3、Cluster Sharding 与 Debezium 3.6 构建的分布式表级隔离常驻 CDC 引擎（`common / capture / worker` 三模块物理隔离、Artery 双路直推、`RANGE` 分区 $O(1)$ 日志回收、MySQL & PostgreSQL `UNNEST` 幂等落库及内置双层 Actor 运行时控制台）。配套阅读：[Pekko CDC 内核剖析系列]({{ '/pekko-cdc-series/' | relative_url }})。
 - **[zio-flink-operator-lab](https://github.com/Xuxiaotuan/zio-flink-operator-lab)**：使用 Scala 3 与 ZIO 2 探索 Kubernetes 上 Flink 异步控制面的职责拆解、多副本租约与 Savepoint 恢复验证。配套阅读：[ZIO 与 Flink 控制面系列]({{ '/2026/10/14/zio-flink-control-plane-1/' | relative_url }})。
 - **[Xuxiaotuan.github.io](https://github.com/Xuxiaotuan/Xuxiaotuan.github.io)**：本站源码与公开验证材料归档（含 [Flink CDC 实验证据包]({{ '/flink-cdc-series/#公开材料怎样使用' | relative_url }})）。
 

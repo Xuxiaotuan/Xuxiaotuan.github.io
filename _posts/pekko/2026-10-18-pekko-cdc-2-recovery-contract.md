@@ -1,151 +1,309 @@
 ---
 layout: post
-title: "Pekko CDC（二）：一条 UPDATE 如何获得可恢复身份"
-description: "沿 orders_06.id=4 的一条 UPDATE，深入源码追踪 GROUP 确定性身份哈希、MySQL 同事务幂等 Ledger 与 TableCdcGraph 严格偏序管线。"
+title: "Pekko CDC 内核剖析（二）：一条行变更的内核生命周期——事件组组装、双路队列与目标账本"
+description: "追踪一条主键修改 UPDATE 如何经 Link_buf 跨回调配对、CdcFastJson 零 AST 编码、prevSubscriptionSeq 双通道无锁衔接，并在无 XA 条件下通过同事务账本（支持 MySQL 与 PostgreSQL UNNEST）省去 81.1% 状态库写入。"
 permalink: /2026/10/18/pekko-cdc-2-recovery-contract/
-keywords: Pekko, CDC, SourceRecord, Journal, ACK, T/J/D, Ledger, Idempotency
+keywords: Pekko, CDC, MySQLCdcGroup, CdcFastJson, Artery, GroupLedger, PostgreSQL, UNNEST, Idempotency
 categories: [Pekko]
-tags: [CDC, Pekko, MySQL, 源码分析]
+tags: [CDC, Pekko, MySQL, PostgreSQL, 源码分析]
 mermaid: true
 math: true
-last_modified_at: 2026-12-03
+last_modified_at: 2026-12-05
 ---
 
-`orders_06.id=4` 在全量初始化期间发生了一次 UPDATE。Reader 收到了 Debezium 的 `SourceRecord`，目标库最终也出现了新值。但在分布式故障恢复语境下，**“目标库里看到了新值”远远不足以说明事件已被 CDC 正确接受**。
+第一篇把捕获端与消费端拆成了两个独立进程。本文顺着一条真实的 MySQL 行修改往下追，拆解它在源码里的完整生命周期：从 Debezium 吐出 `SourceRecord` 开始，怎么组装成不可变事件组，怎么在磁盘日志与内存队列两条路上流转，最后怎么在没有跨库 XA 事务的条件下落入目标表。
 
-如果在目标提交后、位点更新前进程崩溃，重启后重放同一批数据，系统必须能在不依赖“上次应该成功了”的猜测前提下，用确定性证据回答五个问题：
-1. 这条事件在跨回调拆批/合批后是否仍拥有完全一致的身份？
-2. 它是否已不可变地落盘到 Capture 日志 `L`？
-3. 目标库是否已经提交过同一批业务写入？如果提交过，内容摘要是否一致？
-4. 表级 `BootstrapJournal` 是否接受过这次执行推进？
-5. `L` 的 ACK 前缀是否已有完整的祖先链可以证明 `D` 安全前移？
+## 0 结论
 
-本文沿着 `orders_06.id=4` 这条 UPDATE，逐层拆解 **确定性身份 `I_g` → 持久化日志 `L` → 同事务幂等 Ledger `T` → Journal `J` → 前缀 ACK `D`** 的源码级实现。
+跨进程、跨存储域传递一条数据库变更，要想既重放不重、又不打乱同一行上的因果修改顺序，整条数据面靠四个环环相扣的数据结构与规则支撑：
 
-## 1. 为什么 binlog offset 不能直接当作事件身份？
+1. **最小原子单位是 `MySQLCdcGroup`，不是单条 `SourceRecord`**。普通增删改是一元单成员组；修改主键（`UPDATE t SET id = 2 WHERE id = 1`）被拆成的 `DELETE` 与 `CREATE` 必须在捕获侧配对成二元有序组 `Vector("pk.d", "pk.c")`，未配齐前扣住前缀确认屏障。
+2. **双路传输靠单链表前驱指针 `prevSubscriptionSeq` 定序，不靠分布式锁**。捕获端写完持久表 `pekko_capture_log` 后顺带经 Artery 发出一份二进制压缩快路包；消费端只认 `g.prevSubscriptionSeq == expected`，一旦丢包、重平衡或遇到 `schemaId` 切换，直接清空内存队列回退读表。
+3. **目标端幂等靠同事务写 `pekko_sync_cdc_group_ledger`，不靠行值比对**。业务 DML 与事件组摘要在同一个 InnoDB 本地事务里提交，严格区分“首次生效（`Committed`）”“崩溃重放（`AlreadyCommitted`）”与“载荷篡改冲突（`ProtocolConflict`）”。
+4. **状态库进度 `J` 降级为重启回扫游标，允许有界合并刷盘**。正因为目标库 `T` 自身具备精确判重能力，流管线不必每提交一批 `T` 都同步写一次状态库 `event_journal`，在满载流量下合并刷盘即可省去 80% 以上的状态库随机写。
 
-最容易想到的做法是用 `(binlog_file, binlog_pos)` 标识一条变更，但这在 MySQL ROW 模式下至少有三个致命漏洞：
-- **单条 `UpdateRowsEvent` 包含多行**：同一个 `(file, pos)` 下可能包含几十行变更，仅靠文件位移无法区分第 1 行和第 17 行；
-- **主键修改拆分为双事件**：MySQL 修改主键在 Debezium 中表现为同一事务内的 `DELETE(old_pk)` + `CREATE(new_pk)`，位移重叠但语义严格有序；
-- **回调拆批/合批抖动**：Debezium Embedded 重启后，批边界（batch size / flush 时机）可能与崩溃前不同，如果以“批次号”为幂等键，重启重放必然产生重复写入。
+![一行变更的内核生命周期：跨回调主键配对、双通道指针与目标账本](/assets/pekko-cdc-series/v5/dual-path-group-lifecycle.svg)
 
-因此，在 `MySQLCdcGroup.scala` 与 `MySQLCdcEnvelope.scala` 中，事件被组装为不可变的 **GROUP**，其确定性身份 `I_g` 由来源谱系、事务边界、表结构与规范化 JSON 负载共同做 SHA-256 计算：
+---
 
-$$
-I_g = \text{SHA256}\Big(\text{canonicalJson}(\text{lineage}, \text{connectorId}, \text{db}, \text{table}, \text{txId}, \text{eventSeq}, \text{op}, \text{pk}, \text{before/after})\Big)
-$$
+## 1 事件的数据组织：从 `SourceRecord` 到 `pekko_capture_log` 物理帧
 
-其中 `MySQLCdcGroup.canonical(jsValue)` 会递归按字典序对所有 JSON key 排序，确保无论 JVM HashMap 遍历顺序或重启后的批切分如何变化，同一个逻辑变更集合算出的 `I_g` 与 `payloadDigest` **字节级恒等**。
+### 1.1 为什么物理位点 `(file, pos)` 当不了事件唯一键？
 
-## 2. 从 Debezium 回调到不可变日志 `L`
+在 MySQL `binlog_format = ROW` 下，一条 `UPDATE orders SET status = 2 WHERE user_id = 9` 如果命中了 5 行记录，Binlog 里只会写一个 `UPDATE_ROWS_EVENT` 事件头，5 行变更共享同一个 `(file, pos)`，靠事件内部的 `row = 0..4` 下标区分。如果只拿 `(file, pos)` 做去重键，后 4 行会被当成重复数据直接吞掉。
 
-`SharedMySQLCapture` 收到 Debezium `ChangeEvent` 后，绝不直接调用下游 Sink，而是严格经过以下四步：
+更棘手的是聚簇索引主键更新。就像 InnoDB B+Tree 内部遇到修改聚簇索引列会拆成“原记录打 Delete Mark + 插入新键记录”一样，Debezium 解析主键更新时也会吐出两条独立的 `SourceRecord`：
+- 第一条是 `op = "d"`（旧主键），Header 中附带 `__debezium.newkey`；
+- 第二条是 `op = "c"`（新主键），Header 中附带 `__debezium.oldkey`。
 
-1. **Pending 队列缓冲**：原始回调与 `CdcBatchCommitHandle` 按到达顺序进入有界 pending 队列（预算上限 8 批 / 16 MiB，防止大事务 OOM）；
-2. **有序事务组装（`MySQLCdcGroupAssembler`）**：保留同事务多行更新的精确源顺序（绝不能用 `Map[PK, Row]` 合并覆盖，否则会丢失同一主键在单事务内先改后删或改主键的中间态）；
-3. **落盘持久日志 `L`（`MySQLCaptureStore`）**：将不可变 GROUP、Schema 版本引用与控制 marker 顺序追加到 `pekko_capture_log`，分配全局单调递增的 `sequence`；
-4. **前缀覆盖 ACK**：只有 `L` 事务提交成功、且持久化前缀严格覆盖当前回调时，才调用原始 `handle.markBatchFinished()` 推进 Debezium offset `D`。
+这两条记录不仅分属两次调用，甚至可能**恰好卡在 `max.batch.size` 边界上，被拆进前后两次不同的 `handleBatch` 回调里**。如果第一批回调结束就放行了孤立的 `DELETE`，下游一旦在这时发生故障切换或分桶重排，主键迁移的原子语义就被撕开了。
 
-```mermaid
-sequenceDiagram
-    participant D as Debezium Engine
-    participant R as SharedMySQLCapture
-    participant A as MySQLCdcGroupAssembler
-    participant L as Capture Log L (MySQL)
-    D->>R: SourceRecord batch + CommitHandle
-    R->>A: preserve tx order & split PK update
-    A->>L: append immutable GROUP(I_g) -> seq N
-    L-->>R: commit confirmed (durable prefix <= N)
-    R-->>D: markBatchFinished() on covered prefix only
-```
+### 1.2 内存结构：`MySQLCdcEnvelope`、`MySQLCdcGroup` 与跨回调组装
 
-## 3. T、J、D 是三份正交证据，不是三个可比较的数字
-
-在 `TableCdcGraph` 中，每批数据进入目标端都必须严格遵守 `T → J → ACK(L)` 顺序。很多人直觉上以为恢复只需比较三个游标大小（`T >= J >= D`），但实际上三者回答的是完全正交的三个问题：
-
-| 证据层 | 载体 | 能证明什么 | 绝对不能证明什么 |
-| :--- | :--- | :--- | :--- |
-| **T（Target Ledger）** | 目标库 `pekko_sync_cdc_group_ledger` | 目标库业务表已与账本同事务提交了 `I_g` | Journal 是否已记录该批次 |
-| **J（Journal Receipt）** | `BootstrapJournal`（Event Sourcing） | 某次 `executionId` 已合法推进到 `deltaAfter` | 源端 `L` 前缀是否已安全 ACK |
-| **D（ACK Ancestry）** | `MySQLCaptureStore` 分页 ACK 链 | `L` 中 `[1..seq]` 前缀已被下游消费并封口 | 目标库业务写入是否真正提交 |
-
-恢复成立的充要条件不是数字比大小，而是三条契约同时闭合：
-- 目标 Ledger 能用 `I_g` 识别出 `AlreadyCommitted` 且内容摘要一致；
-- Journal receipt 绑定相同的 `executionId` 与 `generation` 且 `deltaAfter` 单调不回退；
-- `D` 能通过分页 ACK ancestry 证明覆盖了该 GROUP 的 `sequence`。
-
-## 4. 源码深潜：目标库同事务幂等 Ledger 如何做到“重放零副作用”
-
-在 `MySQLCdcApplyEngine.scala` 中，目标写入的核心设计是**把业务 DML 与幂等账本写入放进同一个 MySQL 本地事务**（无需脆弱的 2PC/XA）：
-
-```sql
--- 1. 开启目标库单一本地事务 (autoCommit = false)
-BEGIN;
-
--- 2. 先查幂等账本，检查同一 (workflow_id, group_id = I_g) 是否已提交
-SELECT payload_digest
-  FROM pekko_sync_cdc_group_ledger
- WHERE workflow_id = ? AND group_id = ?
-   FOR UPDATE;
-
--- 分支 A：已存在且 payload_digest == 当前批次摘要 -> 直接 ROLLBACK 并返回 AlreadyCommitted（零业务副作用）
--- 分支 B：已存在但 payload_digest != 当前批次摘要 -> 抛出 ProtocolConflict（Fail-Closed 拦截篡改/错乱）
--- 分支 C：不存在 -> 执行业务 DML（INSERT/UPDATE/DELETE），并插入账本行后统一 COMMIT：
-INSERT INTO pekko_sync_cdc_group_ledger (workflow_id, group_id, execution_id, payload_digest, committed_at)
-VALUES (?, ?, ?, ?, ?);
-COMMIT;
-```
-
-假设进程在 `COMMIT` 成功返回后、写入 `BootstrapJournal` 之前被 `SIGKILL` 杀掉：
-1. 重启后 `TableActor` 收到 `StartRecovered`，从 `BootstrapJournal` 读出崩溃前的旧游标 `deltaAfter`；
-2. `TableCdcGraph` 从 `L` 重新拉取包含 `I_g` 的同一批次；
-3. `MySQLCdcApplyEngine` 命中**分支 A**，立刻返回 `AlreadyCommitted`，**绝不执行第二次业务 DML**；
-4. 管线继续向下推进，把这条合法的 receipt 补写进 `BootstrapJournal`，再推进 `L` 的 ACK 游标。
-
-## 5. 为什么 `TableCdcGraph` 必须用 `mapAsync(1)` 串行推进？
-
-在 `TableCdcGraph.scala` 中，单表的实时流拓扑是一条极度克制的声明式 Pekko Streams 管线：
+代码在 `model` 包里把物理事件抽象为两层不可变结构（[`MySQLCdcEnvelope.scala:36-61`](https://github.com/Xuxiaotuan/pekko-reference/blob/3c5e9b2/common/src/main/scala/cn/xuyinyin/magic/cdc/model/MySQLCdcEnvelope.scala)、[`MySQLCdcGroup.scala:42-64`](https://github.com/Xuxiaotuan/pekko-reference/blob/3c5e9b2/common/src/main/scala/cn/xuyinyin/magic/cdc/model/MySQLCdcGroup.scala)）：
 
 ```scala
-Source.unfoldAsync(cursor)(pullNextBatchFromL)
-  .via(killSwitch.flow)
-  .mapAsync(1) { batch =>
-    // 严格单表串行偏序：DDL 演进 -> 目标同事务提交(T) -> Journal 落盘(J) -> 确认日志前缀(L)
-    for {
-      _        <- schemaEvolver.ensureCompatible(batch)
-      committed <- sink.commit(subscriptionId, executionId, batch)
-      revision  <- journal.persist(committed)
-      _        <- capture.acknowledgeTableBatch(subscriptionId, sourceNodeId, consumerId, batch, revision)
-      _        <- journal.afterAck(committed.checkpoint, revision)
-    } yield committed
-  }
+// MySQLCdcEnvelope.scala:36-42 —— 单条行变更镜像
+final case class MySQLCdcEnvelope(
+    version: Int,
+    op: CdcOperation,              // Read("r") / Create("c") / Update("u") / Delete("d")
+    key: JsObject,
+    before: Option[JsObject],
+    after: Option[JsObject],
+    source: MySQLCdcSourcePosition // connectorId, db, table, file, pos, row, ts
+)
+
+// MySQLCdcGroup.scala:42-52 —— 事务内保序的最小重放与幂等单元
+final case class MySQLCdcGroup(
+    groupId: String,
+    members: Vector[(String, MySQLCdcEnvelope)] // "single.u" 或 ("pk.d", "pk.c")
+)
 ```
 
-为什么这里必须写 `mapAsync(1)` 而不是 `mapAsync(8)`？
-- **因果序与主键依赖**：同一张表内，批次 `k+1` 可能更新批次 `k` 刚刚插入的主键；
-- **前缀 ACK 语义**：如果允许乱序确认 `L`，批次 `k+1` 先 ACK 而批次 `k` 崩溃，重启时游标越过 `k` 就会永久丢数。
-- **吞吐怎么扩展？** 跨表并行靠 `TableCdcSharding` 把不同表的 `TableActor` 打散到多个 Worker Pod 上，单表内的批处理靠批量 DML（`batchSize = 128`）摊薄网络 RTT。实测本地内存基准（`CdcThroughputBenchmarkSpec`）中，500 批共 25,000 行穿过整条 `mapAsync(1)` 管线仅耗时 **`11ms`**（`> 2M rows/s`），证明 Pekko Streams 串行调度本身完全不构成瓶颈。
+组身份 `groupId`（即 $I_g$）由协议三元组 `(replicationId, generation, sourceLineage)` 加上库名、表名和首成员的物理三维坐标 `(file, pos, row)` 共同计算 SHA-256 得到：
 
-### 真实排雷复盘：为什么绝对不能用 `Map[PK, Row]` 合并同事务多行变更？
+```scala
+// MySQLCdcGroup.scala:56-63
+def id(protocol: MySQLCdcGroupProtocol, e: MySQLCdcEnvelope): String = {
+  val s = e.source
+  hash(canonical(JsArray(Vector(
+    protocol.json, JsString(s.database), JsString(s.table),
+    JsString(s.file.get), JsNumber(s.position.get), JsNumber(s.row.get)
+  ))))
+}
+```
 
-做 CDC 批处理优化时，一个非常诱人的“小聪明”是把同一批次里针对同一个主键的多条变更用 `Map[PK, Row]` 合并成最后一条再写库。但在真实 MySQL 事务中，这种合并会直接破坏两个语义：
-1. **主键修改（`UPDATE orders SET id = 40 WHERE id = 4`）**：Debezium 会发射 `DELETE(id=4)` + `CREATE(id=40)` 两条有序事件；如果按主键哈希无序重排，下游可能先插入 `40` 再删 `4`，遇到唯一索引直接报错；
-2. **先 `UPDATE` 再 `DELETE` 紧接着 `INSERT` 复用主键**：合并后丢失中间 `DELETE` 的语义边界，若恰好命中 Ledger 摘要校验，重启重放会产生不一致的 `payloadDigest`。因此 `MySQLCdcGroupAssembler` 强制以 `Vector[MySQLCdcEnvelope]` 保留原始事件序列，只做顺序追加，不做破坏性折叠。
+跨回调的主键配对逻辑位于 `MySQLCdcGroupAssembler`（[`MySQLCdcGroupAssembler.scala:149-201`](https://github.com/Xuxiaotuan/pekko-reference/blob/3c5e9b2/capture/src/main/scala/cn/xuyinyin/magic/cdc/capture/mysql/MySQLCdcGroupAssembler.scala)）与 `SharedMySQLCapture` 的 `stagedBuffer` 中：
+1. 收到普通记录（无 `__debezium.newkey / oldkey` 头）时，直接封装为单成员组 `Vector(("single." + op.code) -> env)`；
+2. 收到带 `__debezium.newkey` 的 `Delete` 时，将其存入槽位 `half = Some(m)`，**此时不把它加入就绪列表 `ready`，该记录所属的回调因 `covered` 未包含该组 ID 而停在 `pending` 队头无法确认**；
+3. 下一条记录到达（哪怕来自下一次 Debezium 回调）时，强制校验 `op == Create`、`d.newKey == m.key`、`m.oldKey == d.key` 以及两条记录的 `sourceOffset / valueSchema` 完全一致，配对组装成 `Vector("pk.d" -> d.envelope, "pk.c" -> m.envelope)` 后清空 `half`，前后两个回调的确认条件才一并满足。
 
-## 6. 实证边界
+这里经历了两轮扎实的 CPU 与 GC 热路径打磨：`canonicalJson` 要求所有 JSON 对象键严格按字典序排列，以便跨 JVM、跨语言算出逐字节一致的 SHA-256 摘要。第一轮优化先消除了 `.parseJson` 反复解析与 `String.format("%02x")` 分配；第二轮优化则在 [`CdcFastJson.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/3c5e9b2/common/src/main/scala/cn/xuyinyin/magic/cdc/model/CdcFastJson.scala) 中进一步引入了基于 Jackson Streaming `JsonGenerator` 的零 AST 直写编码器：
+- 在捕获端解析 Debezium `Struct` 时，直接按字典序字段流式写出规范化 UTF-8 JSON，配合 `ThreadLocal[MessageDigest]` 与 JDK 17 无分配 `HexFormat.of().formatHex` 一步算出 `groupId` 与帧摘要；
+- 彻底绕开了在高频大宽表写入下为每一行构造多层不可变 `Spray-JSON` `JsObject / JsValue` AST 树所带来的年轻代对象分配压力，单核做 8,000 次规范化编码 + SHA-256 的耗时压到了 `1.5ms` 以内。
 
-真实测试已覆盖同事务多行、同主键多次更新、主键 `DELETE/CREATE`、回调拆批/合批以及 `T` 已提交但 `J` 滞后的固定崩溃窗口逐字段对账。需要明确的是，该机制依赖目标 Sink 支持与业务写入同事务的幂等账本（如 MySQL/PG 等关系型数据库）；对于无事务能力的外部 Sink（如对象存储或普通 KV），需要额外设计基于外部去重键的幂等协议。
+### 1.3 磁盘格式：`pekko_capture_log` 表结构与 `Z1:` 透明压缩
 
-下一篇我们直接把进程停在 `T`、`J`、`D` 之间的 6 个精确崩溃切点，拆解 Commit-Unknown 时的 Fail-Closed 恢复证明、分页 ACK Ancestry Proof 与 InnoDB 在线物理空间回收。
+组装好的事件组通过 `MySQLCaptureStore` 写入状态库的 `pekko_capture_log`（即持久日志 `L`）。表结构定义在 [`CaptureStoreSchema.scala:83-102`](https://github.com/Xuxiaotuan/pekko-reference/blob/3c5e9b2/common/src/main/scala/cn/xuyinyin/magic/cdc/sharedlog/store/CaptureStoreSchema.scala)：
 
-## 源码入口
+```sql
+CREATE TABLE pekko_capture_log (
+  capture_id      VARCHAR(64),
+  seq             BIGINT,               -- 捕获域内严格单调递增序号 (1, 2, 3...)
+  source_key      CHAR(64) NOT NULL,    -- 发生源唯一键哈希, 防重复插入
+  kind            VARCHAR(16) NOT NULL, -- PROFILE / SCHEMA / BARRIER / GROUP / ACK
+  table_name      VARCHAR(128) NOT NULL,
+  subscription_id VARCHAR(128) NOT NULL,
+  schema_id       CHAR(64) NOT NULL,    -- 写入时刻该表生效的 Schema 指纹
+  payload         LONGTEXT NOT NULL,    -- 规范化 JSON 或 Z1:<Base64(Deflate)>
+  digest          CHAR(64) NOT NULL,    -- 基于未压缩逻辑 payload 计算的帧摘要
+  point_json      TEXT NULL,
+  resume_json     LONGTEXT NULL,
+  PRIMARY KEY (capture_id, seq),
+  UNIQUE KEY occurrence (capture_id, source_key),
+  INDEX deliveries (capture_id, subscription_id, seq),
+  INDEX idx_capture_table_kind (capture_id, table_name, kind, subscription_id),
+  INDEX idx_capture_kind_seq (capture_id, kind, seq)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+```
 
-- [`MySQLCdcEnvelope.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/e8c674d/common/src/main/scala/cn/xuyinyin/magic/cdc/model/MySQLCdcEnvelope.scala)
-- [`MySQLCdcGroup.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/e8c674d/common/src/main/scala/cn/xuyinyin/magic/cdc/model/MySQLCdcGroup.scala)
-- [`SharedMySQLCapture.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/e8c674d/common/src/main/scala/cn/xuyinyin/magic/cdc/capture/SharedMySQLCapture.scala)
-- [`MySQLCdcGroupAssembler.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/e8c674d/common/src/main/scala/cn/xuyinyin/magic/cdc/capture/MySQLCdcGroupAssembler.scala)
-- [`MySQLCaptureStore.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/e8c674d/common/src/main/scala/cn/xuyinyin/magic/cdc/capture/MySQLCaptureStore.scala)
-- [`MySQLCdcApplyEngine.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/e8c674d/common/src/main/scala/cn/xuyinyin/magic/cdc/sink/MySQLCdcApplyEngine.scala)
-- [`BootstrapJournal.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/e8c674d/common/src/main/scala/cn/xuyinyin/magic/cdc/bootstrap/BootstrapJournal.scala)
-- [`TableCdcGraph.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/e8c674d/common/src/main/scala/cn/xuyinyin/magic/cdc/stream/TableCdcGraph.scala)
-- [`UnifiedTableCdcStream.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/e8c674d/common/src/main/scala/cn/xuyinyin/magic/cdc/stream/UnifiedTableCdcStream.scala)
+注意 `payload` 与 `digest` 两个字段的配合方式（[`MySQLCaptureStore.scala:107-175`](https://github.com/Xuxiaotuan/pekko-reference/blob/3c5e9b2/common/src/main/scala/cn/xuyinyin/magic/cdc/sharedlog/store/MySQLCaptureStore.scala) + [`CapturePayloadCodec.scala:20-36`](https://github.com/Xuxiaotuan/pekko-reference/blob/3c5e9b2/common/src/main/scala/cn/xuyinyin/magic/cdc/sharedlog/codec/CapturePayloadCodec.scala)）：
+- 写入前先在原始规范化 JSON 上算出 `digest`；
+- 随后若 `kind == "GROUP"` 且长度 `>= 256` 字节，经 `Deflater.BEST_SPEED` 压缩加 `"Z1:"` 前缀（压不小则保留原串，线上实测单帧平均约 `600B`）存入 `payload`；
+- 读取 `frame()` 时先透明解压还原出逻辑 JSON，再重新计算 `frameDigest` 与 `digest` 列比对。这样既把状态库的磁盘与网络 I/O 压小，又没有改变上层恢复与对账协议看到的逻辑字节串。
+
+---
+
+## 2 双路衔接：一条 `prevSubscriptionSeq` 指针怎么消除推拉乱序？
+
+有了 `pekko_capture_log`，Worker 最稳妥的消费方式是循环跑 `SELECT ... WHERE capture_id=? AND subscription_id=? AND seq > ? ORDER BY seq LIMIT 128`。但纯轮询有两个硬伤：每批数据都要在状态库经历“写盘 → SQL 查询读出”两次 I/O，且空闲轮询间隔直接垫高了同步延迟。
+
+能不能在 `SharedMySQLCapture` 写完 `L` 的同一刻，顺手通过 Pekko Artery TCP 把这批组直接推给目标表所在的 `TableActor` 内存队列？
+
+直接推会立刻碰到分布式系统里经典的**推拉并发乱序问题**。设想下面这个时序：
+
+```text
+1. 表 T1 当前已消费到 seq = 100
+2. Capture 连续写入三批属于 T1 的帧: seq = 105, seq = 108, seq = 112 (注意中间的 106,107 属于别的表 T2!)
+3. Artery 网络抖动或 TableActor 刚重平衡迁移: seq = 105 的推送包丢了，seq = 108 先到了 Worker 的 pushQueue!
+```
+
+看问题所在：**因为 `pekko_capture_log` 的 `seq` 是全捕获域所有表共用的全局递增序号，T1 自己的合法帧序号 `100 -> 105 -> 108` 本来就是跳着长的！** Worker 收到 `seq = 108` 时，怎么知道 `100` 和 `108` 之间到底是“本来就只有别的表的帧（连续命中）”，还是“漏掉了属于 T1 自己的 `105`（发生丢包）”？
+
+解法非常干净——在捕获端落盘时，为每个订阅顺手维护最后一个发出的帧序号，把全局跳号串成**订阅私有的单向链表**：
+
+```scala
+// SharedMySQLCapture.scala:427-434
+batch.zip(appended).foreach { case ((_, onCovered), (_, metaOpt)) =>
+  val meta = metaOpt.getOrElse(throw new IllegalArgumentException("group lost its durable route"))
+  val prev = lastPushedSeqBySub.getOrElse(meta.subscriptionId, 0L)
+  lastPushedSeqBySub.update(meta.subscriptionId, meta.sequence)
+  pushed += meta.copy(prevSubscriptionSeq = prev) // 关键字段: 本订阅上一条有效帧的 seq!
+  p.references += meta.sequence
+  onCovered()
+}
+```
+
+在上面的例子里，`105` 携带 `prevSubscriptionSeq = 100`，而 `108` 携带 `prevSubscriptionSeq = 105`。
+
+现在再看 Worker 侧 [`CaptureTableGraphAccess.scala:54-127`](https://github.com/Xuxiaotuan/pekko-reference/blob/3c5e9b2/common/src/main/scala/cn/xuyinyin/magic/cdc/sharedlog/client/CaptureTableGraphAccess.scala) 的消费循环，所有分支一目了然：
+
+```scala
+// CaptureTableGraphAccess.scala:57-114（核心判断摘录）
+val first = pushQueue.poll(50L, TimeUnit.MILLISECONDS)
+if (first != null) {
+  def consider(g: PushedCaptureGroup): Boolean = {
+    if (g.sequence <= expected) {
+      true                                     // ① 重复推送的旧帧：直接忽略，继续往后取
+    } else if (batchSchema.exists(_ != g.schemaId)) {
+      false                                    // ② 撞上 Online DDL 的新 Schema 边界：停在队列里留给下一批!
+    } else if (g.prevSubscriptionSeq == expected) {
+      if (batchSchema.isEmpty) batchSchema = Some(g.schemaId)
+      contiguous += g
+      expected = g.sequence                    // ③ 前驱指针严丝合缝：拼入快路批次，推进 expected
+      true
+    } else {
+      gapFound = true                          // ④ 出现断层 (如 expected=100 却收到 prev=105)：标记缺口!
+      false
+    }
+  }
+  ...
+  val fastGroups = contiguous.result()
+  if (fastGroups.nonEmpty) {
+    // 快路命中：直接在内存里组装 CdcCapturedBatch，对 pekko_capture_log 零 SQL 读取
+    val batch = reader.batchFromPushed(subscriptionId, fastGroups, sourceNodeId, executionId, nextSequence)
+    Some(((fastGroups.last.sequence, nextSequence + 1L), Some(batch)))
+  } else {
+    // 慢路兜底：清空乱序的 pushQueue，回退查库精确读出 (current, ...] 补齐断层
+    pushQueue.clear()
+    reader.readBatch(subscriptionId, current, batchSize, sourceNodeId, executionId, nextSequence, Some(consumerId)) ...
+  }
+}
+```
+
+这套推拉配合把两条路径的职责切得很清楚：
+- **Artery 直推包**（由 `CapturePayloadCodec.packPushBatch` 二进制流式压缩，不带任何可靠性重传负担，`pushQueue` 满 8192 条即静默丢弃）只负责“大概率命中时省掉一次读库 SQL 和轮询等待”；在 K8s 实测 5,000 行突发写入下，快路命中率达 **`94.59%`**（37 批里 35 批走纯内存直推，仅刚启动和收尾 2 批查库）；
+- **持久表 `pekko_capture_log`** 负责兜底一切异常：不管是丢包、Pod 滚动升级、分片漂移还是新表刚追完快照切流，只要前驱指针接不上，`pushQueue.clear()` 一行代码切回 `readBatch`，连半点状态锁都不用加。
+
+在运行时控制台的 `Table Pipeline & Actor` 视图中，这条由 `Artery Push` 快路、`poll (B, F]` 查表慢路以及 `Commit T -> Persist J -> Consumer ACK (L) -> GC L & Release D` 组成的单表闭环回路一目了然：
+
+![单表四状态域双通道与水位闭环实时 DAG](/assets/pekko-cdc-series/v5/ui-table-pipeline-dag.png)
+
+---
+
+## 3 目标端落库：同事务账本、分桶并发与状态库写合并
+
+批次拿到手之后，进入整条链路最关键的一步：`MySQLCdcApplyEngine.commitBatchConfigured`（[`MySQLCdcApplyEngine.scala:96-286`](https://github.com/Xuxiaotuan/pekko-reference/blob/3c5e9b2/worker/src/main/scala/cn/xuyinyin/magic/cdc/worker/sink/mysql/MySQLCdcApplyEngine.scala)）。
+
+### 3.1 为什么不能省掉 `pekko_sync_cdc_group_ledger`？
+
+有人会问：既然源端开了 `binlog_row_image = FULL`，目标端直接对所有插入/更新跑 `INSERT ... ON DUPLICATE KEY UPDATE`、对删除跑 `DELETE WHERE id = ?`，不就已经天然幂等了吗，为什么还要在目标库多建一张 `pekko_sync_cdc_group_ledger` 账本表？
+
+原因有三点：
+1. **带主键修改的批次无法靠单行 `Upsert` 自证重放安全**：设批次里有一条 `UPDATE t SET id = 2 WHERE id = 1`（对应 `DELETE(1) + INSERT(2)`），提交成功后进度 `J` 没来得及更新就崩溃了；重启前，如果有后续操作或人工干预涉及相关键，或者需要精确知道这批到底有没有提交过，裸业务表给不出答案；
+2. **检测协议与路由污染（`ProtocolConflict`）**：账本里存的不只是 `group_id`，而是规范化证据串 `{"group":<完整组JSON>,"identity":<源表与Schema身份>,"targetTable":<目标表名>}`。如果某次重放拿着相同的 `group_id` 却算出了不同的 `evidence`，说明源谱系或订阅路由发生了严重错乱，必须当场抛异常停机，而不能糊里糊涂覆盖业务表；
+3. **跨任务目标表防误写**：在写账本与业务行之前，`BootstrapReplaySink.beforeTargetWrite`（[`BootstrapReplaySink.scala:23-44`](https://github.com/Xuxiaotuan/pekko-reference/blob/3c5e9b2/worker/src/main/scala/cn/xuyinyin/magic/cdc/worker/sink/mysql/BootstrapReplaySink.scala)）会在同一个事务里先执行：
+   ```sql
+   SELECT bootstrap_id, table_name, schema_id
+   FROM pekko_bootstrap_targets
+   WHERE target_key = ? FOR UPDATE
+   ```
+   核对当前任务仍然是这张目标表的唯一合法持有者且 `schema_id` 一致。如果任务其实已经被取消或目标表已被新任务接管，旧 Worker 在途的残留批次会在这一步直接被挡回去回滚。
+
+完整的单事务落库骨架如下（`MySQLCdcApplyEngine.scala:166-255` + [`GroupLedgerStore.scala:26-57`](https://github.com/Xuxiaotuan/pekko-reference/blob/3c5e9b2/worker/src/main/scala/cn/xuyinyin/magic/cdc/worker/sink/mysql/GroupLedgerStore.scala)）：
+
+```scala
+connection.setAutoCommit(false)
+beforeTargetWrite(connection, config, workflowId, batch)        // ① FOR UPDATE 锁检目标表独占契约
+validateGroupLedgerCached(connection, target.name, cacheKey)    // ② 进程级 30s 缓存, 避免每批查元数据
+
+// ③ 单条 WHERE group_id IN (...) 批量捞出已落盘的历史组证据
+val existingMap = fetchExistingGroupLedger(connection, expectedByGroup.map(_._1.groupId))
+expectedByGroup.foreach { case item @ (group, evidence, _) =>
+  existingMap.get(group.groupId) match {
+    case Some(saved) if saved == evidence => ()                 // 合法重放：跳过，不进 toApply
+    case Some(_) => throw new CdcExecutionException(            // 摘要冲突：立即熔断!
+                      ExecutionFailure(ExecutionFailure.ProtocolConflict, ...), ...)
+    case None    => newGroups += item                           // 首次到达：加入待写列表
+  }
+}
+
+val toApply = newGroups.result()
+if (toApply.isEmpty) {
+  connection.commit()
+  AlreadyCommitted(checkpoint)
+} else {
+  using(new JdbcStatementScope(connection)) { statements =>
+    insertGroupLedgerBatch(statements, toApply)                 // ④ 批量写 group_ledger
+    applyEventsBatched(statements, target, toApply.flatMap(_._3)) // ⑤ 批量执行业务 Upsert / Delete
+  }
+  connection.commit()                                           // ⑥ 账本与业务数据同事务原子生效
+  Committed(checkpoint)
+}
+```
+
+### 3.2 主键哈希分桶并发写：什么时候能拆事务，什么时候不能？
+
+单连接串行跑 `executeBatch()` 时，吞吐受限于单条 TCP 连接在目标 MySQL 上的往返延迟。能不能把一个 128 行的批次拆给 4 条连接并发写？
+
+看代码在 `MySQLCdcApplyEngine.scala:205` 给出的准入条件：
+
+```scala
+else if (config.applyParallelism > 1 && toApply.size >= 16 && toApply.forall(_._3.size == 1)) {
+  connection.commit() // 先释放外层检查事务
+  val buckets = partitionByPrimaryKeyHash(toApply, target, config.applyParallelism)
+  // 每个 bucket 独占一条连接，在各自事务内写 insertGroupLedgerBatch + applyEventsBatched
+  ...
+}
+```
+
+注意第三个条件 **`toApply.forall(_._3.size == 1)`**——它要求本批所有待写组都必须是单成员组（即不含 `Vector("pk.d", "pk.c")` 主键修改双成员组）：
+- 当全部是单主键增删改时，`partitionByPrimaryKeyHash` 对目标表主键列向量做确定性哈希取模。**同一个主键的所有修改铁定落进同一个桶、在同一条连接里按 Binlog 原序串行执行**；不同桶之间的主键集合严格不相交（$B_i \cap B_j = \varnothing$），它们在数据库层面的执行顺序本来就是可交换的。即使 4 个桶里有 2 个提交成功、2 个网络超时抛错，下一轮重试时成功的那 2 个桶会在上面的步骤 ③ 被 `existingMap` 整桶滤掉，只补写失败的 2 个桶。
+- 反之，一旦批次里含有把主键从 `k1` 改成 `k2` 的双成员组，因为 `hash(k1)` 和 `hash(k2)` 可能分属两个不同的桶，拆桶就会破坏 `DELETE(k1)` 与 `INSERT(k2)` 的同事务原子性并引发跨桶顺序竞态。因此遇到主键修改批次时，引擎自动退回单连接单事务路径。
+
+### 3.3 顺水推舟的优化：砍掉 80%+ 的状态库 `event_journal` 写入
+
+把目标端 `T` 的同事务账本想明白之后，再看 [`TableCdcGraph.scala:157-195`](https://github.com/Xuxiaotuan/pekko-reference/blob/3c5e9b2/worker/src/main/scala/cn/xuyinyin/magic/cdc/worker/stream/TableCdcGraph.scala) 的流式主循环，就能看懂一个非常划算的设计交换。
+
+在没有目标端强账本的系统里，每往目标库写一批，都必须紧接着往状态库的 `event_journal`（`J`）和 `pekko_capture_consumers_v1` 刷一次进度；100 张活跃表每秒各跑 20 批，状态库就要扛每秒 4,000 次小事务写入。
+
+但在我们的协议里，**哪怕 Worker 刚提交完 `T` 的第 101、102、103 批就断电重启，只要 `J` 还指在第 100 批，重启后重新把 101~103 批送进 `MySQLCdcApplyEngine`，目标账本 `existingMap` 查一次 `IN` 就会全部返回 `AlreadyCommitted`，对业务表零副作用**。这意味着 `J` 根本不需要每批都刷！
+
+```scala
+// TableCdcGraph.scala:167-182
+batchesSinceAck += 1
+val now         = System.currentTimeMillis()
+val isTailBatch = coalesceEvery > 1 && batch.rows.size < math.max(2, activeSettings.batchSize / 4)
+val shouldFlush = coalesceEvery <= 1 || isTailBatch ||
+                  batchesSinceAck >= coalesceEvery || (now - lastAckFlushMs) >= 500L
+if (!shouldFlush) {
+  pendingUnflushed.set(Some((batch, checkpoint)))
+  Future.successful(Done)
+} else {
+  batchesSinceAck = 0
+  lastAckFlushMs = now
+  persistAndAck(batch, checkpoint)
+}
+```
+
+这段逻辑有两个保护阀门，缺一不可：
+1. **`isTailBatch`（尾批立即刷盘）**：上游突发写入时，每批都是满载 128 组，走合并分支省掉状态库写 I/O；一旦突发结束，最后一批不满载的尾批（`< batchSize / 4`）到达，`isTailBatch` 立即为 `true`，当场把进度和消费者水位刷到最新，不会留着尾巴阻碍捕获日志 `L` 的后台回收；
+2. **`rawDone` 收尾刷盘（`TableCdcGraph.scala:190-195`）**：当流因为取消、重平衡或钝化通过 `KillSwitch` 正常停止时，收尾回调检查 `pendingUnflushed.getAndSet(None)`，把最后暂存的一批补刷入库后再宣告流完成。线上实测 5,000 行突发同步共拆成 37 个批次，其中 **30 次状态库 `event_journal` 写入被直接合并省去（削减 81.1%）**。
+
+### 3.4 异构方言扩展契约：从 MySQL 分桶批写到 PostgreSQL `UNNEST` 列式压入（`cdc.spi`）
+
+由于整套幂等证明只要求目标存储支持**“在同一本地 ACID 事务内同时提交业务表变更与 `pekko_sync_cdc_group_ledger` 收据”**，它天然不绑死在 MySQL 方言上。
+
+在 [`SinkApplyEngine.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/3c5e9b2/common/src/main/scala/cn/xuyinyin/magic/cdc/spi/SinkApplyEngine.scala) 定义的扩展契约之上，[`PostgresSinkApplyEngine.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/3c5e9b2/worker/src/main/scala/cn/xuyinyin/magic/cdc/worker/sink/postgres/PostgresSinkApplyEngine.scala) 实现了面向 PostgreSQL 目标库的原生高性能写入引擎：
+1. **复用完全相同的账本裁决语义**：在同一 PostgreSQL 事务内先以 `SELECT group_id, evidence FROM pekko_sync_cdc_group_ledger WHERE group_id = ANY(?)` 批量过滤重放组并拦截 `ProtocolConflict`，随后用 `INSERT INTO pekko_sync_cdc_group_ledger ... ON CONFLICT DO NOTHING` 登记新组；
+2. **`UNNEST` 列数组单次往返压入**：针对同一批次内连续的同类型 `Upsert` 或 `Delete` 操作，不再逐行绑定参数跑多条语句，而是按列组装强类型数组，通过一条 `INSERT INTO target (c1, c2, ...) SELECT * FROM UNNEST(?::bigint[], ?::text[], ...) ON CONFLICT (pk) DO UPDATE SET ...` 在单次网络往返（1 RTT）内完成整批写入。
+
+这意味着无论下游挂接的是同构 MySQL 备库，还是异构 PostgreSQL 业务读库，上层 `TableActor`、`TableCdcGraph` 与 `BootstrapJournal` 的状态机代码一行都不用改。
+
+---
+
+## 小结
+
+走完一条 `UPDATE` 的全路径可以看到：系统没有借用任何跨库分布式锁，而是靠捕获侧的**跨回调组配对（$I_g$）**守住原子边界，靠**单链表前驱指针 `prevSubscriptionSeq`** 打通内存直推与磁盘日志，最后靠**目标库同事务账本**接住所有重放并反哺状态库减负。
+
+但故事还没完：如果进程偏偏死在目标端 `connection.commit()` 发出去之后、MySQL 响应包传回来之前（即客户端只拿到一个 `08S01 Communications link failure`），或者系统连跑半年后 `pekko_capture_log` 与 `pekko_sync_cdc_group_ledger` 攒下了几千万条记录，这套机制怎么自证安全并清理现场？下一篇进入恢复与 Purge 内核——见[第三篇：跨存储域崩溃恢复与日志 Purge](/2026/10/18/pekko-cdc-3-mysql-journal-experiment/)。
