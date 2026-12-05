@@ -141,4 +141,16 @@ flowchart LR
 | **流写与压缩拓扑** | 所有流写端配 `'write-only' = 'true'`，每张表仅允许**唯一**外部 Compaction 实例（K8s CronJob `concurrencyPolicy: Forbid`） | 使流写与压缩落入 100% 自动 rebase 象限，规避双压缩删除冲突与桶级 DV 索引互相覆盖（第 4 篇） |
 | **快照过期与孤儿清理** | `snapshot.time-retained >= max(2 * queryTimeout, 1h)`；长流读配 `'consumer.expiration-time'`；`remove_orphan_files` 的 `older_than` 严禁小于 **`24h`**（默认 `1d`） | 防止慢查询中途 `NoSuchKey` 断流；确保 `older_than` 远大于最长慢 Checkpoint / 大批次写入耗时与节点时钟漂移之和（第 5 篇） |
 
+## 延伸实战：把 5 篇存储内核落地到 Paimon Gateway
+
+如果你希望在自己的 K8s + RustFS 环境里亲手观察本系列讨论的 Snapshot、L0 堆积、Deletion Vectors、Consumer 租约与 Time-Travel，可以参考配套开源项目 [**Xuxiaotuan/paimon-gateway**](https://github.com/Xuxiaotuan/paimon-gateway)：
+
+- **脱离 Flink/Spark 的轻量双服务架构**：`gateway-api`（Spring Boot 控制面 + 内嵌 Vue 3 + CodeMirror 6 SQL 工作台）与 `pekko-query-server`（Scala + Pekko + Calcite + Paimon Java SDK 原生数据面）。
+- **内核机制的工程闭环**：
+  - 原生直读 `$snapshots` / `$files` / `$schemas` / `$partitions` / `$options` 与 L0/`rawConvertible` 存储体检；
+  - 将 `SnapshotNotExistException` / `NoSuchKey` / `FileNotFoundException` 统一分级为 `SNAPSHOT_EXPIRED`（HTTP `410`），并支持可选 `Consumer` 租约锁定快照水位；
+  - 针对不可变快照实现 Split 计划缓存 + 多线程局部哈希聚合 + `rawConvertible` 元数据 O(1) `COUNT(*)` 快速路径（`okx_candles` 53.1 万行 `GROUP BY` 实测从 `7.3s` 降至 `3.7s`）。
+
+---
+
 > 全系列实验摘要、原始输出与未验证边界已统一归档至[《Apache Paimon 存储内核系列：独立验证档案》](/paimon-storage-series/verification/)，可随时按实验编号交叉复核。

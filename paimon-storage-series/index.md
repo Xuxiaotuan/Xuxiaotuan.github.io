@@ -77,10 +77,18 @@ Snapshot 原子发布与 S3 锁契约
 在线读取生命周期保护（Expire / Consumer / Tag / OrphanClean）
 ```
 
+## 从内核到实战：Paimon Gateway 开源实验台
+
+本系列的所有存储内核结论，均已落地到配套开源项目 [**Xuxiaotuan/paimon-gateway**](https://github.com/Xuxiaotuan/paimon-gateway)（精简为 `gateway-api` 控制面+前端 + `pekko-query-server` 原生数据面 2 服务架构，直接运行在本文同款 `bigdata-lab` K8s + RustFS + MySQL 环境中）：
+
+- **呼应第（一）（二）篇**：`TableInspector` 原生直读 `$snapshots` / `$schemas` / `$options` / `$partitions` / `$files`，实时输出 L0 文件堆积告警与 `rawConvertible` 比例；对无过滤的全局 `COUNT(*)` 在 `rawConvertible = true` 时直接命中元数据 O(1) 快速路径。
+- **呼应第（三）（五）篇**：在线查询引擎内置 `SNAPSHOT_EXPIRED`（HTTP `410 Gone`）错误分级与可选 `Consumer` 租约保护，并支持通过 Snapshot ID 做一键 Time-Travel 预览。
+- **查询链路实测优化**：引入不可变快照 Split LRU 缓存 + 8 线程 Split 局部哈希聚合 + Preview 内存热缓存后，在 `bigdata.market.okx_candles`（53.1 万行、RustFS）上执行 `GROUP BY inst_id ORDER BY cnt DESC LIMIT 5`，端到端耗时从冷查 `7.3s` 降至 `3.7s`。
+
 ## 验证档案与公开证据
 
 - [查看独立验证档案：环境版本、10 组实机实验断言与未验证边界](/paimon-storage-series/verification/)
 - 结构化实验汇总：[`experiment-summary.json`](/assets/paimon-storage-series/experiment-summary.json)
 - 原始实机对账输出：[`part1-2-evidence.txt`](/assets/paimon-storage-series/part1-2-evidence.txt) · [`part3-5-evidence.txt`](/assets/paimon-storage-series/part3-5-evidence.txt)
 
-当前文章源码基线固定为 Apache Paimon [`release-1.2.0`](https://github.com/apache/paimon/tree/release-1.2.0)，读取验证侧固定为本地 `paimon-gateway-mvp` 中的 Scala 原生读取模块 `pekko-query-server`（Scala `2.13.12` + Apache Pekko `1.1.3` + Apache Calcite `1.39.0`）。
+当前文章源码基线固定为 Apache Paimon [`release-1.2.0`](https://github.com/apache/paimon/tree/release-1.2.0)，读取验证侧与工程实战项目为开源仓库 [`Xuxiaotuan/paimon-gateway`](https://github.com/Xuxiaotuan/paimon-gateway) 中的 `pekko-query-server`（Scala `2.13.12` + Apache Pekko `1.1.3` + Apache Calcite `1.39.0`）。
