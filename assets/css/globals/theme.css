@@ -106,7 +106,7 @@ a:hover {
 .left { float: left; }
 .right { float: right; }
 .text-center, .text-align { text-align: center; }
-.mobile-visible { display: none; }
+.mobile-visible { display: none !important; }
 
 /* Container & Responsive Grid */
 .container {
