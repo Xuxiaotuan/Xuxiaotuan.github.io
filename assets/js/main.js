@@ -272,6 +272,12 @@ function toggleMenu(btn) {
 
     var defaultSuggestions = [
       {
+        title: 'Apache Paimon 存储内核解析（五篇完整专栏 + 实机验证档案）',
+        url: '/paimon-storage-series/',
+        category: '专栏',
+        description: '基于 Paimon 1.2.0、RustFS 对象存储、MySQL JdbcCatalog 与 Pekko 查询网关，拆解 Snapshot 原子发布、Deletion Vectors、Changelog、OCC 矩阵与慢查询保护。'
+      },
+      {
         title: '从 Flink CDC 到 Pekko：一张新表如何批转流（系列导读）',
         url: '/pekko-cdc-series/',
         category: '专栏',

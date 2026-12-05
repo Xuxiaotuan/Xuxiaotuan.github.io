@@ -1,4 +1,22 @@
-{% if page.url == '/pekko-cdc-series/' %}
+{% if page.url == '/paimon-storage-series/' %}
+<nav class="page-breadcrumb" aria-label="面包屑导航">
+  <a href="{{ '/' | relative_url }}">首页</a>
+  <span class="page-breadcrumb-sep">/</span>
+  <a href="{{ '/series/' | relative_url }}">系列专栏</a>
+  <span class="page-breadcrumb-sep">/</span>
+  <span class="page-breadcrumb-cur">Paimon 存储内核导读</span>
+</nav>
+{% elsif page.url == '/paimon-storage-series/verification/' %}
+<nav class="page-breadcrumb" aria-label="面包屑导航">
+  <a href="{{ '/' | relative_url }}">首页</a>
+  <span class="page-breadcrumb-sep">/</span>
+  <a href="{{ '/series/' | relative_url }}">系列专栏</a>
+  <span class="page-breadcrumb-sep">/</span>
+  <a href="{{ '/paimon-storage-series/' | relative_url }}">Paimon 存储内核</a>
+  <span class="page-breadcrumb-sep">/</span>
+  <span class="page-breadcrumb-cur">独立验证档案</span>
+</nav>
+{% elsif page.url == '/pekko-cdc-series/' %}
 <nav class="page-breadcrumb" aria-label="面包屑导航">
   <a href="{{ '/' | relative_url }}">首页</a>
   <span class="page-breadcrumb-sep">/</span>

@@ -125,7 +125,7 @@
                   {% assign is_selected = true %}
                 {% elsif nav.href == '/' and (page.url == '/' or page.url contains '/page') %}
                   {% assign is_selected = true %}
-                {% elsif nav.href == '/series/' and (page.url == '/series/' or page.url contains '/pekko-cdc-series/' or page.url contains '/flink-cdc-series/') %}
+                {% elsif nav.href == '/series/' and (page.url == '/series/' or page.url contains '/paimon-storage-series/' or page.url contains '/pekko-cdc-series/' or page.url contains '/flink-cdc-series/') %}
                   {% assign is_selected = true %}
                 {% elsif nav.href != '/' and page.url == nav.href %}
                   {% assign is_selected = true %}

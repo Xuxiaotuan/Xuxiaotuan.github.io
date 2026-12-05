@@ -432,6 +432,10 @@ a:hover {
     margin-bottom: 12px;
 }
 
+.series-spotlight-grid > .series-card:first-child:nth-last-child(3) {
+    grid-column: 1 / -1;
+}
+
 .series-card {
     display: flex;
     flex-direction: column;

@@ -1,0 +1,46 @@
+=== PAIMON 1.2.0 x RUSTFS 1.0.0 x PEKKO QUERY SERVER: PART 1 & 2 EVIDENCE ===
+
+[EXP-1A] Uncommitted vs Committed Visibility on RustFS:
+  Objects BEFORE commit (3):
+    - dt=2026-12-05/bucket-0/data-dd3399f6-de28-46b8-b1f9-2ab898c89f78-0.parquet (2144B)
+    - dt=2026-12-05/bucket-1/data-a4904eaf-f34f-43c0-a769-c7a397b299cb-0.parquet (2087B)
+    - schema/schema-0 (561B)
+  Pekko Query Server rows BEFORE commit: 0
+  Objects AFTER commit (9):
+    - dt=2026-12-05/bucket-0/data-dd3399f6-de28-46b8-b1f9-2ab898c89f78-0.parquet (2144B)
+    - dt=2026-12-05/bucket-1/data-a4904eaf-f34f-43c0-a769-c7a397b299cb-0.parquet (2087B)
+    - manifest/manifest-da27857e-b4e9-4c8b-afaf-abecdbe9858e-0 (2069B)
+    - manifest/manifest-list-9e533a89-3033-44b7-87c5-6ee2710a38ae-0 (884B)
+    - manifest/manifest-list-9e533a89-3033-44b7-87c5-6ee2710a38ae-1 (1005B)
+    - schema/schema-0 (561B)
+    - snapshot/EARLIEST (1B)
+    - snapshot/LATEST (1B)
+    - snapshot/snapshot-1 (574B)
+  Pekko Query Server rows AFTER commit: 10
+
+[EXP-1B] Concurrent Commit Race on RustFS (5 rounds x 2 writers x 5 rows = 50 expected rows):
+  1) filesystem Catalog on S3 (Lock.empty()):
+     - Thrown exceptions: 0
+     - Latest snapshot ID: 5 (expected 10 if serialized)
+     - Surviving visible rows: 25 / 50 (SILENT LOST ROWS = 25)
+  2) JdbcCatalog on MySQL + RustFS (JdbcCatalogLock):
+     - Thrown exceptions: 0
+     - Latest snapshot ID: 10
+     - Surviving visible rows: 50 / 50
+     - Pekko Query Server verified rows: 50
+
+[EXP-2] LSM Merge-on-Read (6 L0 Runs) vs Deletion Vectors on RustFS (Ground truth = 180 live rows):
+  1) orders_mor (deletion-vectors.enabled = false, write-only = true):
+     - Snapshot count: 6
+     - DataSplit dataFiles count: 6 (levels: L0 L0 L0 L0 L0 L0 )
+     - DataSplit.rawConvertible: false
+     - Runtime RecordReader class: org.apache.paimon.table.source.KeyValueTableRead$1
+     - Pekko Query Server read: 180 rows in 524 ms (0 field diffs)
+  2) orders_dv (deletion-vectors.enabled = true):
+     - Snapshot count: 12
+     - DataSplit dataFiles count: 1
+     - DataSplit.rawConvertible: true
+     - Runtime RecordReader class: org.apache.paimon.deletionvectors.ApplyDeletionVectorReader
+     - DeletionFile bindings:
+       * dataFile=data-73ef2222-727c-484c-ae9d-04f904333555-1.parquet (level=5, rows=200) -> dvIndex=index-9f66f8bc-961e-46c9-9ab2-a4822293753c-4 [offset=1, len=19, cardinality=20, verifiedBits=20]
+     - Pekko Query Server read: 180 rows in 600 ms (0 field diffs)

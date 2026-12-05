@@ -1,0 +1,31 @@
+=== PAIMON 1.2.0 x RUSTFS 1.0.0 x PEKKO QUERY SERVER: PART 3, 4 & 5 EVIDENCE ===
+
+[EXP-3A] Changelog Producer (none vs input vs lookup) on RustFS:
+  * producer=none | latestSnap=2 | changelogManifestList=false | rustfsChangelogFiles=0
+    - Incremental stream events from snap>=2: [+U(id=1,amt=150,st=PAID), +U(id=2,amt=200,st=CREATED)]
+    - Pekko batch snapshot rows: 2
+  * producer=input | latestSnap=2 | changelogManifestList=true | rustfsChangelogFiles=2
+    - Incremental stream events from snap>=2: [+U(id=1,amt=150,st=PAID), +U(id=2,amt=200,st=CREATED)]
+    - Pekko batch snapshot rows: 2
+  * producer=lookup | latestSnap=4 | changelogManifestList=true | rustfsChangelogFiles=2
+    - Incremental stream events from snap>=2: [+I(id=1,amt=100,st=CREATED), +I(id=2,amt=200,st=CREATED), -U(id=1,amt=100,st=CREATED), +U(id=1,amt=150,st=PAID), -U(id=2,amt=200,st=CREATED), +U(id=2,amt=200,st=CREATED)]
+    - Pekko batch snapshot rows: 2
+
+[EXP-3B] partial-update Out-of-Order Replay (without vs with sequence.field):
+  * orders_partial_noseq -> [Vector(10, 500, PENDING, 1)]
+  * orders_partial_seq -> [Vector(10, 500, SHIPPED, 2)]
+
+[EXP-4] FileStoreCommitImpl 4-Scenario OCC Conflict Matrix on JdbcCatalog + RustFS:
+  * 4A (L0 Append || L0 Append): SUCCESS, latestSnap=2
+  * 4B (L0 Append snap-4 || Stale-Base Compaction rebase -> snap-5/6): SUCCESS, snap4.kind=APPEND, snap5.kind=APPEND, snap6.kind=COMPACT, survivingRows=4/4
+  * 4C (Compactor-1 || Compactor-2 overlapping input files): REJECTED -> java.lang.RuntimeException: File deletion conflicts detected! Give up committing.
+    Caused by: java.lang.IllegalStateException: Trying to delete file data-944d5298-b59b-4fbf-838e-e28c2277c656-0.parquet for table occ_4c_double_compact which is not previously added.
+  * 4D (Concurrent DV index update on same L5 base file): COMMITTED (seed: snap-1/2, dv1: snap-3/4, dv2: snap-5/6)
+
+[EXP-5A] Slow Pekko Query vs expire_snapshots (Unprotected vs Consumer/Tag Protected):
+  * Unprotected snapshot-1: expiredCount=9, snap1Exists=false, Pekko late read outcome -> com.company.paimon.queryserver.runtime.EngineExecutionException: Paimon split reader could not be opened
+  * Consumer-pinned snapshot-1: expiredCountWhilePinned=0, Pekko late read rows=2 (while pinned), expiredCountAfterConsumerRelease=9, snap1ExistsAfterRelease=false, tagExists(audit-tag-s2)=true
+
+[EXP-5B] Crash Orphan Files vs In-Flight Uncommitted Files (LocalOrphanFilesClean Safety Window):
+  * Orphan clean deletedFileCount=1, deletedBytes=1908, deletedPaths=[s3://warehouse/paimon-storage-kernel/lab_storage_kernel_p35.db/orders_orphan_clean/dt=2026-12-05/bucket-0/data-6f2a5d99-9732-4dfd-baa5-bef61bc8a353-0.parquet]
+  * In-flight writer commit after clean: SUCCESS, Pekko verified rows=[Vector(101, LIVE_IN_FLIGHT)]

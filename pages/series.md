@@ -2,7 +2,7 @@
 layout: page
 title: 系列专栏
 description: 按问题主线、固定版本源码与实验边界组织的长文专栏索引。
-keywords: 专栏, 系列文章, Pekko CDC, Flink CDC, ZIO, SeaTunnel, 字段血缘
+keywords: 专栏, 系列文章, Apache Paimon, Pekko CDC, Flink CDC, ZIO, SeaTunnel, 字段血缘
 comments: false
 menu: 专栏
 toc: true

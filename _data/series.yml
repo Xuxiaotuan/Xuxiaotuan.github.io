@@ -1,3 +1,32 @@
+- id: paimon-storage
+  title: "Apache Paimon 存储内核解析：对象存储、LSM 演进与并发边界"
+  short_title: "Paimon 存储内核解析系列"
+  badge: "5 篇 + 实机验证档案"
+  baseline: "Paimon 1.2.0 · RustFS 1.0 · Pekko"
+  source_label: "源码 release-1.2.0"
+  source_url: "https://github.com/apache/paimon/tree/release-1.2.0"
+  featured: true
+  overview_url: "/paimon-storage-series/"
+  evidence_url: "/paimon-storage-series/verification/"
+  evidence_label: "独立验证档案"
+  summary: "基于 RustFS 对象存储、MySQL JdbcCatalog 与自研 pekko-query-server 实机实验，拆解不可变 Snapshot 发布、Deletion Vectors 位图、lookup Changelog、OCC 冲突矩阵与慢查询生命周期安全门。"
+  posts:
+    - label: "（一）Snapshot 原子性与锁"
+      title: "Paimon 存储内核（一）：对象存储没有原子 rename，如何发布不可变 Snapshot？"
+      url: "/2026/12/05/paimon-storage-1-snapshot-atomicity/"
+    - label: "（二）LSM 与删除向量"
+      title: "Paimon 存储内核（二）：LSM 多路归并、S3 随机 Seek 与 Deletion Vectors"
+      url: "/2026/12/05/paimon-storage-2-lsm-deletion-vectors/"
+    - label: "（三）Changelog 与合并引擎"
+      title: "Paimon 存储内核（三）：批查询相等不代表变更流正确——lookup Changelog 与 MergeEngine 边界"
+      url: "/2026/12/05/paimon-storage-3-changelog-merge-engine/"
+    - label: "（四）OCC 并发冲突矩阵"
+      title: "Paimon 存储内核（四）：流写遇上独立 Compaction——FileStoreCommitImpl 的乐观并发冲突矩阵"
+      url: "/2026/12/05/paimon-storage-4-occ-conflict-matrix/"
+    - label: "（五）快照过期与孤儿清理"
+      title: "Paimon 存储内核（五）：慢查询读到一半快照被 Expire 了怎么办？生命周期安全门与孤儿清理"
+      url: "/2026/12/05/paimon-storage-5-lifecycle-orphan-clean/"
+
 - id: pekko-cdc
   title: "从 Flink CDC 到 Pekko：一张新表如何批转流"
   short_title: "Pekko CDC 深度源码系列"
