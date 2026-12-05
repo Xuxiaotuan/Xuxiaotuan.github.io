@@ -1,0 +1,43 @@
+{% assign matched_series = nil %}
+{% assign current_idx = 0 %}
+{% for s in site.data.series %}
+  {% for item in s.posts %}
+    {% if item.url == page.url %}
+      {% assign matched_series = s %}
+      {% assign current_idx = forloop.index %}
+    {% endif %}
+  {% endfor %}
+{% endfor %}
+
+{% if matched_series %}
+<nav class="series-banner" aria-label="系列文章导航">
+  <div class="series-banner-head">
+    <div class="series-banner-title">
+      <span>{{ matched_series.short_title }}</span>
+      <span class="series-step-pill">第 {{ current_idx }} / {{ matched_series.posts | size }} 篇</span>
+    </div>
+    <div class="series-banner-links">
+      {% if matched_series.source_url %}
+      <a href="{{ matched_series.source_url }}" target="_blank" rel="noopener">{{ matched_series.source_label }}</a>
+      {% endif %}
+      {% if matched_series.overview_url and matched_series.overview_url != matched_series.posts.first.url %}
+      <a href="{{ matched_series.overview_url | relative_url }}">系列导读</a>
+      {% endif %}
+      {% if matched_series.evidence_url %}
+      <a href="{{ matched_series.evidence_url | relative_url }}">{{ matched_series.evidence_label }}</a>
+      {% endif %}
+    </div>
+  </div>
+  <ol class="series-banner-list">
+    {% for item in matched_series.posts %}
+    <li class="series-banner-item">
+      {% if item.url == page.url %}
+      <span class="is-current">{{ item.label }}</span>
+      {% else %}
+      <a href="{{ item.url | relative_url }}" title="{{ item.title }}">{{ item.label }}</a>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+</nav>
+{% endif %}

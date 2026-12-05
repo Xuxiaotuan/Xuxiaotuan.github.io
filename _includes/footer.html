@@ -1,81 +1,143 @@
+{% assign assets_base_url = site.baseurl %}
+{% if site.cdn.jsdelivr.enabled %}
+{% assign assets_base_url = "https://fastly.jsdelivr.net/gh/" | append: site.repository | append: '@' | append: site.github.build_revision %}
+{% endif %}
     <footer class="container">
 
       {% include footer-ad.html %}
 
         <div class="site-footer" role="contentinfo">
             <div class="copyright left mobile-block">
-                    © {{ site.since }}
-                    <span title="{{ site.author}}">{{ site.author }}</span>
-                    <a href="javascript:window.scrollTo(0,0)" class="right mobile-visible">TOP</a>
+                © {{ site.since }}–{{ "now" | date: "%Y" }}
+                <span title="{{ site.author }}">{{ site.author }}</span>
+                <a href="javascript:window.scrollTo({top:0,behavior:'smooth'})" class="right mobile-visible">回到顶部 ↑</a>
             </div>
 
             <ul class="site-footer-links right mobile-hidden">
                 <li>
-                    <a href="javascript:window.scrollTo(0,0)" >TOP</a>
+                    <a href="javascript:window.scrollTo({top:0,behavior:'smooth'})">TOP ↑</a>
                 </li>
             </ul>
-            <a href="{{ site.github.repository_url }}" target="_blank" aria-label="view source code">
+            <a href="https://github.com/{{ site.repository }}" target="_blank" rel="noopener" aria-label="GitHub Repository">
                 <span class="mega-octicon octicon-mark-github" title="GitHub"></span>
             </a>
             <ul class="site-footer-links mobile-hidden">
                 {% for nav in site.navs %}
                 <li>
-                    <a href="{{ site.url }}{{ nav.href }}" title="{{ nav.label }}" target="{{ nav.target | default: _self }}">{{ nav.label }}</a>
+                    <a href="{{ nav.href | relative_url }}" title="{{ nav.label }}" target="{{ nav.target | default: '_self' }}">{{ nav.label }}</a>
                 </li>
                 {% endfor %}
-                <li><a href="{{ site.url }}{{ site.subscribe_rss }}"><span class="octicon octicon-rss" style="color:orange;"></span></a></li>
+                <li><a href="{{ site.subscribe_rss | relative_url }}" title="RSS"><span class="octicon octicon-rss"></span></a></li>
             </ul>
 
           {% include visit-stat.html %}
 
         </div>
     </footer>
+
     <div class="tools-wrapper">
-      <a class="gotop" href="#" title="回到顶部"><span class="octicon octicon-arrow-up"></span></a>
+      <a class="gotop" href="#" title="回到顶部" aria-label="回到顶部"><span class="octicon octicon-arrow-up"></span></a>
     </div>
-    <!-- / footer -->
+
+    <!-- Search Command Palette Modal -->
+    <div class="search-modal-backdrop" id="search-modal-backdrop" role="dialog" aria-modal="true" aria-label="站内搜索">
+      <div class="search-modal">
+        <div class="search-modal-input-row">
+          <svg class="search-modal-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          <input type="text" class="search-modal-input" id="search-modal-input" placeholder="搜索文章标题、技术关键词（如 Pekko、Checkpoint、Paimon、SeaTunnel）..." autocomplete="off" />
+          <button type="button" class="search-modal-close" id="search-modal-close" aria-label="关闭搜索">ESC</button>
+        </div>
+        <div class="search-modal-body" id="search-modal-body">
+          <ul class="search-result-list" id="search-modal-results"></ul>
+        </div>
+        <div class="search-modal-footer">
+          <span>支持多关键词组合检索</span>
+          <span>↑↓ 选择 · Enter 跳转 · ESC 关闭</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Diagram & Image Zoom Modal -->
+    <div class="zoom-modal-backdrop" id="zoom-modal-backdrop" role="dialog" aria-modal="true" aria-label="图表放大预览">
+      <div class="zoom-modal-content" id="zoom-modal-content"></div>
+    </div>
+
     {% if site.components.share.enabled %}
     <script src="{{ assets_base_url }}/assets/vendor/share.js/dist/js/share.min.js"></script>
-    {% endif %}
-    <script src="{{ assets_base_url }}/assets/js/geopattern.js"></script>
-    <script>
-      jQuery(document).ready(function($) {
-        $('.geopattern').each(function(){
-          $(this).geopattern($(this).data('pattern-id'));
-        });
-       /* hljs.initHighlightingOnLoad(); */
-      });
-    </script>
-
-    {% if site.components.fancybox.enabled %}
-    <script src="https://fastly.jsdelivr.net/npm/@fancyapps/ui@4.0/dist/fancybox.umd.js"></script>
-    <script>
-      $(document).ready(function() {
-        $("p img").each(function() {
-          var strA = "<a href='" + this.src + "' itemscope=\"\" itemtype=\"http://schema.org/ImageObject\" itemprop=\"url\" data-fancybox=\"default\" rel=\"default\"></a>";
-          $(this).wrapAll(strA);
-        });
-      });
-    </script>
     {% endif %}
 
     {% if page.mermaid %}
     <script type="module">
       import mermaid from 'https://fastly.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
-      mermaid.initialize({ startOnLoad: false });
-      await mermaid.run({
-        nodes: document.querySelectorAll('pre code.language-mermaid'),
+
+      const codeNodes = Array.from(document.querySelectorAll('pre code.language-mermaid'));
+      const figures = codeNodes.map((codeEl, idx) => {
+        const src = codeEl.textContent.trim();
+        const pre = codeEl.parentNode;
+        const wrapper = document.createElement('div');
+        wrapper.className = 'mermaid-figure';
+        wrapper.setAttribute('data-mermaid-idx', String(idx));
+        wrapper.setAttribute('data-mermaid-src', src);
+        wrapper.setAttribute('title', '点击放大查看图表');
+        pre.parentNode.replaceChild(wrapper, pre);
+        return wrapper;
       });
-    </script>
-    <script type="text/javascript">
-  (function(){
-    $("pre code.language-mermaid").each(function(index, element) {
-      var preBlock = element.parentNode;
-      element.style.backgroundColor = 'initial';
-      preBlock.style.border = 'none';
-      preBlock.style.backgroundColor = 'initial';
-    });
-  })()
+
+      async function renderMermaidDiagrams() {
+        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+        mermaid.initialize({
+          startOnLoad: false,
+          theme: 'base',
+          themeVariables: isDark ? {
+            darkMode: true,
+            background: '#161b22',
+            primaryColor: '#1f2937',
+            primaryTextColor: '#e6edf3',
+            primaryBorderColor: '#58a6ff',
+            lineColor: '#8b949e',
+            secondaryColor: '#161b22',
+            tertiaryColor: '#1c222d',
+            clusterBkg: '#141922',
+            clusterBorder: '#363e4c',
+            edgeLabelBackground: '#161b22',
+            fontFamily: '"IBM Plex Sans", -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif',
+            fontSize: '13.5px'
+          } : {
+            darkMode: false,
+            background: '#f7f8fa',
+            primaryColor: '#eff6ff',
+            primaryTextColor: '#1f2328',
+            primaryBorderColor: '#3b82f6',
+            lineColor: '#6b7280',
+            secondaryColor: '#ffffff',
+            tertiaryColor: '#f7f8fa',
+            clusterBkg: '#ffffff',
+            clusterBorder: '#d1d5db',
+            edgeLabelBackground: '#f7f8fa',
+            fontFamily: '"IBM Plex Sans", -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif',
+            fontSize: '13.5px'
+          }
+        });
+
+        for (let i = 0; i < figures.length; i++) {
+          const fig = figures[i];
+          const src = fig.getAttribute('data-mermaid-src');
+          if (!src) continue;
+          try {
+            const id = 'mermaid-svg-' + i + '-' + Date.now();
+            const out = await mermaid.render(id, src);
+            fig.innerHTML = '<span class="mermaid-zoom-hint">点击放大</span>' + out.svg;
+          } catch (err) {
+            fig.innerHTML = '<pre><code>' + src.replace(/</g, '&lt;') + '</code></pre>';
+          }
+        }
+        window.dispatchEvent(new Event('resize'));
+      }
+
+      await renderMermaidDiagrams();
+      window.addEventListener('xxt:themechange', () => {
+        renderMermaidDiagrams();
+      });
     </script>
     {% endif %}
 
@@ -84,9 +146,9 @@
       window.MathJax = {
         tex: {
           inlineMath: [['$', '$'], ['\\(', '\\)']],
-          displayMath: [['\\[', '\\]']]
+          displayMath: [['\\[', '\\]'], ['$$', '$$']]
         },
-        svg: {fontCache: 'global'}
+        svg: { fontCache: 'global' }
       };
     </script>
     <script src="https://fastly.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
@@ -118,127 +180,29 @@
     <script type="text/javascript" src="https://fastly.jsdelivr.net/gh/mzlogin/kity@592279cf2b095e940d6a457a1c6d2591eb9a9302/dist/kity.min.js"></script>
     <script type="text/javascript" src="https://fastly.jsdelivr.net/gh/mzlogin/kityminder-core@7aabc8d7fc115d31e6f1616fae8c4d8b8d167ee3/dist/kityminder.core.min.js"></script>
     <script>
-$(document).ready(function(){
-  $('.language-mindmap').each(function(index, element) {
-    var markdownText = element.textContent.trim();
-    var parentNode = element.parentNode.parentNode;
-    var nodeName = '.language-mindmap-' + index;
-    var node = document.createElement("div");
-    node.className = 'language-mindmap-' + index;
-    node.style.height = '' + $(element).height() + 'px';
-    parentNode.insertBefore(node, element.parentNode);
-    var minder = new kityminder.Minder({
-      renderTo: nodeName
-    });
-    minder.importData('markdown', markdownText);
-    /* minder.disable(); */
-    minder.execCommand('hand');
+      $(document).ready(function(){
+        $('.language-mindmap').each(function(index, element) {
+          var markdownText = element.textContent.trim();
+          var parentNode = element.parentNode.parentNode;
+          var nodeName = '.language-mindmap-' + index;
+          var node = document.createElement("div");
+          node.className = 'language-mindmap-' + index;
+          node.style.height = '' + $(element).height() + 'px';
+          parentNode.insertBefore(node, element.parentNode);
+          var minder = new kityminder.Minder({ renderTo: nodeName });
+          minder.importData('markdown', markdownText);
+          minder.execCommand('hand');
 
-    var viewerTipNode = document.createElement("a");
-    viewerTipNode.setAttribute('href', '{{ site.url }}/mindmap-viewer/?data=' + encodeURIComponent(markdownText));
-    viewerTipNode.setAttribute('target', '_blank');
-    viewerTipNode.setAttribute('style', 'font-size:0.8rem;font-style:italic;font-color:grey;');
-    viewerTipNode.innerText = '全屏查看';
-    parentNode.insertBefore(viewerTipNode, element.parentNode);
-
-    element.parentNode.style.display = 'none';
-
-    {% if page.mindmap-template %}
-    setTimeout(function() {
-      minder.setTemplate('{{ page.mindmap-template }}');
-      minder.refresh();
-    }, 100);
-    {% endif %}
-  });
-});
-    </script>
-    {% endif %}
-{% if page.mindmap2 %}
-    <script src="https://fastly.jsdelivr.net/npm/d3@6"></script>
-    <script src="https://fastly.jsdelivr.net/npm/markmap-view"></script>
-    <script src="https://fastly.jsdelivr.net/npm/markmap-autoloader@0.1.2/dist/index.min.js"></script>
-    <style>
-        .markmap > svg {
-          width: 100%;
-          height: 100%;
-          background: rgba(255, 255, 255, 0.9);
-        }
-    </style>
-    <script>
-        function fullScreen(nodeId) {
-            var element= document.getElementById(nodeId);  
-            if (window.ActiveXObject) {
-                var WsShell = new ActiveXObject('WScript.Shell');
-                WsShell.SendKeys('{F11}');
-            }
-            else if (element.requestFullScreen) {
-                element.requestFullScreen();
-            }
-            else if (element.msRequestFullscreen) {
-                element.msRequestFullscreen();
-            }
-            else if (element.webkitRequestFullScreen) {
-                element.webkitRequestFullScreen();
-            }
-            else if (element.mozRequestFullScreen) {
-                element.mozRequestFullScreen();
-            }
-        }
-
-        function fullExit() {
-            var element= document.getElementById("ddd");  
-            if (window.ActiveXObject) {
-                var WsShell = new ActiveXObject('WScript.Shell');
-                WsShell.SendKeys('{F11}');
-            }
-            else if (element.requestFullScreen) {
-                document.exitFullscreen();
-            }
-            else if (element.msRequestFullscreen) {
-                document.msExitFullscreen();
-            }
-            else if (element.webkitRequestFullScreen) {
-                document.webkitCancelFullScreen();
-            }
-            else if (element.mozRequestFullScreen) {
-                document.mozCancelFullScreen();
-            }
-        }
-
-        function insertAfter(newElement, targetElement) {
-            var parent = targetElement.parentNode;
-            if (parent.lastChild == targetElement) {
-                parent.appendChild(targetElement);
-            } else {
-                parent.insertBefore(newElement, targetElement.nextSibling);
-            }
-        }
-       
-        $(document).ready(function(){
-            $('.language-mindmap').each(function(index, element) {
-                window.markmap = {
-                    autoLoader: { manual: false },
-                };
-                var markdownText = element.textContent.trim();
-                var parentNode = element.parentNode.parentNode;
-                element.setAttribute('class', "markmap");
-                var nodeName = '.language-mindmap-' + index;
-                element.setAttribute("id", nodeName);
-                var viewerTipNode1 = document.createElement("a");
-                viewerTipNode1.appendChild(document.createTextNode("全屏"));
-                viewerTipNode1.setAttribute('onclick', 'fullScreen("' + nodeName + '")');
-                viewerTipNode1.setAttribute('style', 'font-size:0.8rem;font-style:italic;font-color:grey;');
-                viewerTipNode1.setAttribute('href', 'javascript:void(0)');
-                insertAfter(viewerTipNode1, element.parentNode);
-                var viewerTipNode2 = document.createElement("a");
-                viewerTipNode2.appendChild(document.createTextNode("语法提示"));
-                viewerTipNode2.setAttribute('href', 'https://markmap.js.org/');
-                viewerTipNode2.setAttribute('target', '_blank');
-                viewerTipNode2.setAttribute('style', 'font-size:0.8rem;font-style:italic;font-color:grey;padding-left:0.5rem;');
-                insertAfter(viewerTipNode2, viewerTipNode1);
-            });
+          var viewerTipNode = document.createElement("a");
+          viewerTipNode.setAttribute('href', '{{ "/mindmap-viewer/" | relative_url }}?data=' + encodeURIComponent(markdownText));
+          viewerTipNode.setAttribute('target', '_blank');
+          viewerTipNode.setAttribute('style', 'font-size:0.8rem;font-style:italic;color:grey;');
+          viewerTipNode.innerText = '全屏查看';
+          parentNode.insertBefore(viewerTipNode, element.parentNode);
+          element.parentNode.style.display = 'none';
         });
+      });
     </script>
-{% endif %}
+    {% endif %}
 </body>
 </html>

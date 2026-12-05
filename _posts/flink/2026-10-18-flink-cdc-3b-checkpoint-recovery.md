@@ -13,10 +13,6 @@ permalink: /2026/10/18/flink-cdc-3b-checkpoint-recovery/
 mermaid: true
 ---
 
-[系列导读与验证材料](/flink-cdc-series/) · [一：一致性边界](/2026/10/18/flink-cdc-1-consistency/) · [二：增量快照](/2026/10/18/flink-cdc-2-incremental-snapshot/) · [三·上：Source 状态机](/2026/10/18/flink-cdc-3a-source-state/) · [三·下：故障恢复](/2026/10/18/flink-cdc-3b-checkpoint-recovery/) · [四：Schema 演进](/2026/10/18/flink-cdc-4-schema-evolution/) · [五：Paimon 提交](/2026/10/18/flink-cdc-5-paimon-commit/) · [Pekko CDC：执行模型与恢复协议](/pekko-cdc-series/)
-
----
-
 Flink CDC 在失败前已经读过一条 binlog，恢复后仍可能再读、再发送这条记录。判断恢复是否正确，必须同时检查 Source 恢复的位置和下游恢复的状态。只数网络或日志里出现了几次同一条消息，会把正常的重放误判成一致性故障。
 
 第三篇分为上下两篇。[上篇](/2026/10/18/flink-cdc-3a-source-state/)回答快照何时能够切换到 binlog；这一篇沿着同一张主键表，分析未完成快照、完成报告、Split 分配和 binlog 输出几个故障窗口，再用实际作业重启检验其中两条恢复路径。核心问题是：失败以后，哪些事实仍然有效，哪些工作必须重做。

@@ -1,48 +1,45 @@
 ---
 layout: page
-title: Fragments
-description: fragments 索引页
-keywords: fragments
+title: 知识片段
+description: 零散的技术备忘与简短工程观点。
+keywords: fragments, 知识片段
 comments: false
+toc: false
 mermaid: true
 menu: 片段
 permalink: /fragments/
 ---
 
-> 零散的知识，简短的观点，作为片段汇集于此。
-
 {% assign tagliststr = '' %}
 {% for item in site.fragments %}
 {% if item.title != "Fragment Template" %}
   {% for tag in item.tags %}
-    {% if tagliststr contains tag %}
-    {% else %}
+    {% unless tagliststr contains tag %}
       {% if tagliststr != '' %}{% assign tagliststr = tagliststr | append: ',' %}{% endif %}
       {% assign tagliststr = tagliststr | append: tag %}
-    {% endif %}
+    {% endunless %}
   {% endfor %}
 {% endif %}
 {% endfor %}
 
 {% assign taglist = tagliststr | split: ',' | sort_natural %}
 
-```mermaid
-graph TD
-    全部
-      {% for tag in taglist %}全部 --> {{ tag }}
-      {% endfor %}
-    click 全部 "/fragments/"
-    {% for tag in taglist %}click {{ tag }} "/fragments/?tag={{ tag }}"
-    {% endfor %}
-```
+{% if taglist.size > 0 %}
+<ul class="category-pill-list">
+  <li><a class="category-pill" href="{{ '/fragments/' | relative_url }}">全部</a></li>
+  {% for tag in taglist %}
+  <li><a class="category-pill" href="{{ '/fragments/' | relative_url }}?tag={{ tag }}">#{{ tag }}</a></li>
+  {% endfor %}
+</ul>
+{% endif %}
 
-<ul class="listing">
+<ul class="posts-list">
 {% for item in site.fragments %}
 {% if item.title != "Fragment Template" %}
-<li class="listing-item" tags="{% for tag in item.tags %}{{ tag }} {% endfor %}">
-  <a href="{{ site.url }}{{ item.url }}">{{ item.title }}</a>
+<li class="posts-list-item listing-item" tags="{% for tag in item.tags %}{{ tag }} {% endfor %}">
+  <a href="{{ item.url | relative_url }}">{{ item.title }}</a>
   {% for tag in item.tags %}
-  <a style="font-size:12px;color:gray;font-style:italic;display:inline-block;margin:0 0 0 4px;padding:0 4px;background-color:lightgray;" href="{{ site.url }}/fragments/?tag={{ tag }}" title="{{ tag }}">{{ tag }}</a>
+  <a class="category-pill" style="padding: 1px 7px; font-size: 11.5px;" href="{{ '/fragments/' | relative_url }}?tag={{ tag }}" title="{{ tag }}">{{ tag }}</a>
   {% endfor %}
 </li>
 {% endif %}
@@ -51,22 +48,13 @@ graph TD
 
 <script>
 jQuery(function() {
-    function getUrlParam(name) {
-        var reg = new RegExp("(^|&)" + name + "=([^&]*)(&|$)");
-        var r = window.location.search.substr(1).match(reg);
-        if (r != null) return r[2]; return null;
-    }
-
-    var tag = getUrlParam('tag');
-    if (tag == undefined || tag === '') {
-        return;
-    }
-
+    var params = new URLSearchParams(window.location.search);
+    var tag = params.get('tag');
+    if (!tag) return;
     $(".listing-item").each(function() {
-        if ($(this).attr('tags').indexOf(tag) < 0) {
+        if (($(this).attr('tags') || '').indexOf(tag) < 0) {
             $(this).css('display', 'none');
         }
     });
-
 });
 </script>

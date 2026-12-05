@@ -1,184 +1,173 @@
-// https://github.com/ghiculescu/jekyll-table-of-contents
-// Updated by https://mazhuang.org
-(function($){
-  $.fn.toc = function(options) {
-    var defaults = {
-      noBackToTopLinks: false,
-      title: '目录',
-      minimumHeaders: 2,
-      headers: 'h1, h2, h3, h4, h5, h6',
-      listType: 'ul', // values: [ol|ul]
-      showEffect: 'show', // values: [show|slideDown|fadeIn|none]
-      showSpeed: 0 // set to 0 to deactivate effect
-    },
-    settings = $.extend(defaults, options);
+(function ($) {
+  $(function () {
+    var $article = $('.article-content');
+    var $tocContainer = $('.post-directory');
+    var $tocTitle = $('.post-directory-title');
+    var $tocModule = $('#post-directory-module');
 
-    function fixedEncodeURIComponent (str) {
-      return encodeURIComponent(str).replace(/[!'()*]/g, function(c) {
-        return '%' + c.charCodeAt(0).toString(16);
-      });
-    }
-
-    var headers = $(settings.headers).filter(function() {
-      if ($(this).parent('blockquote').length > 0) {
-        return false;
-      }
-      // get all headers with an ID
-      var previousSiblingName = $(this).prev().attr( "name" );
-      if (!this.id && previousSiblingName) {
-        this.id = $(this).attr( "id", previousSiblingName.replace(/\./g, "-") );
-      }
-      return this.id;
-    }), output = $(this);
-    if (!headers.length || headers.length < settings.minimumHeaders || !output.length) {
-      $(this).hide();
-      $('.post-directory-title').css('display', 'none');
+    if (!$article.length || !$tocContainer.length || $article.attr('data-toc-disabled') === 'true') {
+      $tocTitle.hide();
+      $tocModule.hide();
       return;
     }
 
-    if (0 === settings.showSpeed) {
-      settings.showEffect = 'none';
-    }
-
-    var render = {
-      show: function() { output.hide().html(html).show(settings.showSpeed); },
-      slideDown: function() { output.hide().html(html).slideDown(settings.showSpeed); },
-      fadeIn: function() { output.hide().html(html).fadeIn(settings.showSpeed); },
-      none: function() { output.html(html); }
+    var filterHeaders = function (selector) {
+      return $article.find(selector).filter(function () {
+        return $(this).closest('blockquote, .article-copyright, .series-banner').length === 0;
+      });
     };
 
-    var get_level = function(ele) { return parseInt(ele.nodeName.replace("H", ""), 10); }
-    var highest_level = headers.map(function(_, ele) { return get_level(ele); }).get().sort()[0];
-    var return_to_top = '<i class="icon-arrow-up back-to-top"> </i>';
-
-    var level = get_level(headers[0]),
-    this_level,
-    html = "<p><strong class=\"toc-title\">" + settings.title + "</strong></p>\n";
-    html += " <"+settings.listType+" class=\"toc\">";
-    headers.on('click', function() {
-      if (!settings.noBackToTopLinks) {
-        window.location.hash = this.id;
-      }
-    })
-    .addClass('clickable-header')
-    .each(function(_, header) {
-      this_level = get_level(header);
-      if (!settings.noBackToTopLinks && this_level === highest_level) {
-        $(header).addClass('top-level-header').after(return_to_top);
-      }
-      if (this_level === level) {// same level as before; same indenting
-        html += "<li class=\"toc-item toc-level-" + this_level + "\">";
-        html += "<a class=\"jumper\" href='#" + fixedEncodeURIComponent(header.id) + "'>";
-        html += "<span class='toc-text'>" + header.innerHTML + "</span>";
-        html += "</a>";
-
-      } else if (this_level <= level){ // higher level than before; end parent ol
-        for(i = this_level; i < level; i++) {
-          html += "</li></"+settings.listType+">"
-        }
-        html += "<li class='toc-item toc-level-" + this_level + "'><a class=\"jumper\" href='#" + fixedEncodeURIComponent(header.id) + "'>";
-        html += "<span class='toc-text'>" + header.innerHTML + "</span>";
-        html += "</a>";
-      }
-      else if (this_level > level) { // lower level than before; expand the previous to contain a ol
-        for(i = this_level; i > level; i--) {
-          html += "<"+settings.listType+" class='toc-child'><li class='toc-item toc-level-" + i + "'>"
-        }
-        html += "<a class=\"jumper\" href='#" + fixedEncodeURIComponent(header.id) + "'>";
-        html += "<span class='toc-text'>" + header.innerHTML + "</span>";
-        html += "</a>";
-      }
-      level = this_level; // update for the next one
-    });
-    html += "</"+settings.listType+">";
-    if (!settings.noBackToTopLinks) {
-      $(document).on('click', '.back-to-top', function() {
-        $(window).scrollTop(0);
-        window.location.hash = '';
-      });
+    var $headers = filterHeaders('h2, h3');
+    if ($headers.length < 2) {
+      $headers = filterHeaders('h2, h3, h4');
     }
 
-    render[settings.showEffect]();
-  };
-})(jQuery);
+    if ($headers.length < 2) {
+      $tocTitle.hide();
+      $tocModule.hide();
+      return;
+    }
 
-$(document).ready(function(){
-  $('.post-directory').toc();
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
 
-  var fixmeTop = $('#post-directory-module').offset().top;
-  var tocSections = $('.clickable-header');
-  var tocSectionOffsets = [];
+    var usedIds = {};
+    var items = [];
 
-  var calculateTocSections = function(){
-    tocSectionOffsets = [];
-    tocSections.each(function(index, section){
-      tocSectionOffsets.push(section.offsetTop);
-    })
-  }
-  calculateTocSections();
-  // Calculates the toc section offsets, which can change as images get loaded
-  $(window).bind('load', calculateTocSections);
+    $headers.each(function (idx, el) {
+      var id = el.id;
+      if (!id) {
+        var raw = $(el).text().trim().toLowerCase()
+          .replace(/\s+/g, '-')
+          .replace(/[^\w\u4e00-\u9fa5\-]/g, '');
+        id = raw || ('section-' + (idx + 1));
+      }
+      if (usedIds[id]) {
+        var suffix = 2;
+        while (usedIds[id + '-' + suffix]) suffix++;
+        id = id + '-' + suffix;
+      }
+      usedIds[id] = true;
+      el.id = id;
 
-  var highlightTocSection = function(){
-    var highlightIndex = 0;
-    var sectionsCount = tocSectionOffsets.length;
-    var currentScroll = $(window).scrollTop();
+      var level = parseInt(el.tagName.replace('H', ''), 10) || 2;
+      var text = $(el).text().trim();
+      items.push({
+        id: id,
+        level: level,
+        text: text,
+        el: el
+      });
+    });
 
-    if (currentScroll+60 > tocSectionOffsets[sectionsCount-1]) {
-      highlightIndex = sectionsCount;
-    } else {
-      for (var i=0; i<sectionsCount; i++) {
-        if (currentScroll+60 <= tocSectionOffsets[i]) {
-          highlightIndex = i;
+    var minLevel = Math.min.apply(null, items.map(function (it) { return it.level; }));
+
+    var desktopHtml = '<ul class="toc">';
+    var mobileHtml = '<details class="mobile-toc"><summary>本文目录（共 ' + items.length + ' 节）</summary><ul class="mobile-toc-list">';
+
+    items.forEach(function (item) {
+      var normalizedLevel = Math.min(4, Math.max(2, item.level - minLevel + 2));
+      var href = '#' + encodeURIComponent(item.id);
+      var safeText = escapeHtml(item.text);
+
+      desktopHtml += '<li class="toc-item toc-level-' + normalizedLevel + '">' +
+        '<a class="jumper" href="' + href + '" data-target-id="' + escapeHtml(item.id) + '" title="' + safeText + '">' +
+        safeText + '</a></li>';
+
+      mobileHtml += '<li class="' + (normalizedLevel > 2 ? 'is-sub' : '') + '">' +
+        '<a class="mobile-jumper" href="' + href + '" data-target-id="' + escapeHtml(item.id) + '">' +
+        safeText + '</a></li>';
+    });
+
+    desktopHtml += '</ul>';
+    mobileHtml += '</ul></details>';
+
+    $tocContainer.html(desktopHtml);
+
+    var $mobileSlot = $('#mobile-toc-slot');
+    if ($mobileSlot.length) {
+      $mobileSlot.html(mobileHtml);
+    }
+
+    var $jumpers = $tocContainer.find('.jumper');
+
+    function scrollToHeading(targetId) {
+      var targetEl = document.getElementById(targetId);
+      if (!targetEl) return;
+      var top = targetEl.getBoundingClientRect().top + window.pageYOffset - 20;
+      window.history.replaceState(null, '', '#' + encodeURIComponent(targetId));
+      window.scrollTo({ top: top, behavior: 'smooth' });
+    }
+
+    $tocContainer.on('click', '.jumper', function (e) {
+      e.preventDefault();
+      var targetId = $(this).attr('data-target-id');
+      scrollToHeading(targetId);
+    });
+
+    $(document).on('click', '.mobile-jumper', function (e) {
+      e.preventDefault();
+      var targetId = $(this).attr('data-target-id');
+      var details = $(this).closest('details')[0];
+      if (details) details.open = false;
+      scrollToHeading(targetId);
+    });
+
+    var activeIdx = -1;
+    var ticking = false;
+
+    function updateActiveToc() {
+      ticking = false;
+      if (!items.length) return;
+
+      var threshold = 100;
+      var currentIdx = 0;
+
+      for (var i = 0; i < items.length; i++) {
+        var rect = items[i].el.getBoundingClientRect();
+        if (rect.top <= threshold) {
+          currentIdx = i;
+        } else {
           break;
         }
       }
-    }
-    if (highlightIndex == 0) {
-      highlightIndex += 1;
-    }
-    $('.toc-item .jumper').removeClass('on');
-    $('.toc-item .jumper').eq(highlightIndex-1).addClass('on');
-  }
-  highlightTocSection();
 
-  var updateTocHeight = function() {
-      var height = document.documentElement.clientHeight;
-      height = height || 'auto';
-      $('.post-directory').css('max-height', height);
-  }
+      if ((window.innerHeight + window.pageYOffset) >= (document.documentElement.scrollHeight - 24)) {
+        currentIdx = items.length - 1;
+      }
 
-  $(window).scroll(function() {
-    var currentScroll = $(window).scrollTop();
-    if (currentScroll >= fixmeTop) {
-      $('#post-directory-module').css({
-        top: '0',
-        position: 'fixed',
-        width: 'inherit'
-      });
-      $('.post-directory').css('overflow', 'auto');
-    } else {
-      $('#post-directory-module').css({
-        position: 'inherit',
-        width: 'inherit'
-      });
-      $('.post-directory').css('overflow', 'hidden');
-      $('.post-directory').scrollTop(0);
+      if (currentIdx !== activeIdx) {
+        activeIdx = currentIdx;
+        $jumpers.removeClass('on');
+        var $active = $jumpers.eq(activeIdx).addClass('on');
+        var activeNode = $active[0];
+        var containerNode = $tocContainer[0];
+        if (activeNode && containerNode && containerNode.scrollHeight > containerNode.clientHeight) {
+          var itemTop = activeNode.offsetTop;
+          var itemBottom = itemTop + activeNode.offsetHeight;
+          var viewTop = containerNode.scrollTop;
+          var viewBottom = viewTop + containerNode.clientHeight;
+          if (itemTop < viewTop + 24 || itemBottom > viewBottom - 24) {
+            containerNode.scrollTop = Math.max(0, itemTop - containerNode.clientHeight / 2);
+          }
+        }
+      }
     }
 
-    highlightTocSection();
+    function requestTocTick() {
+      if (!ticking) {
+        ticking = true;
+        window.requestAnimationFrame(updateActiveToc);
+      }
+    }
+
+    window.addEventListener('scroll', requestTocTick, { passive: true });
+    window.addEventListener('resize', requestTocTick, { passive: true });
+    updateActiveToc();
   });
-
-  updateTocHeight();
-
-  $(window).on("resize", function() {
-      updateTocHeight();
-  });
-});
-
-$(".jumper").on("click", function( e ) {
-  e.preventDefault();
-  $("body, html").animate({
-    scrollTop: $( $(this).attr('href') ).offset().top
-  }, 600);
-});
+})(jQuery);

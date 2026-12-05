@@ -1,14 +1,14 @@
 ---
 layout: page
-title: 归档
-description: 按年份归档
+title: 文章归档
+description: 按年份整理的全部历史文章。
 keywords: 归档
 comments: false
+toc: false
 menu: 归档
 permalink: /archives/
 ---
 
-<section class="container posts-content">
 {% assign count = 1 %}
 {% for post in site.posts reversed %}
     {% assign year = post.date | date: '%Y' %}
@@ -24,7 +24,6 @@ permalink: /archives/
 
 {% assign counts = counts | split: ', ' | reverse %}
 {% assign i = 0 %}
-
 {% assign thisyear = 1 %}
 
 {% for post in site.posts %}
@@ -34,7 +33,7 @@ permalink: /archives/
         {% if thisyear != 1 %}
             </ol>
         {% endif %}
-<h3>{{ post.date | date: '%Y' }} ({{ counts[i] }})</h3>
+<h2>{{ post.date | date: '%Y' }} 年（{{ counts[i] }} 篇）</h2>
         {% if thisyear != 0 %}
             {% assign thisyear = 0 %}
         {% endif %}
@@ -42,9 +41,8 @@ permalink: /archives/
         {% assign i = i | plus: 1 %}
     {% endif %}
 <li class="posts-list-item">
-<span class="posts-list-meta">{{ post.date | date:"%m-%d" }}</span>
-<a class="posts-list-name" href="{{ site.url }}{{ post.url }}">{{ post.title }}</a>
+  <span class="posts-list-meta">{{ post.date | date:"%m-%d" }}</span>
+  <a class="posts-list-name" href="{{ post.url | relative_url }}">{{ post.title }}</a>
 </li>
 {% endfor %}
 </ol>
-</section>

@@ -1,0 +1,81 @@
+{% assign matched_series = nil %}
+{% assign prev_item = nil %}
+{% assign next_item = nil %}
+
+{% for s in site.data.series %}
+  {% for item in s.posts %}
+    {% if item.url == page.url %}
+      {% assign matched_series = s %}
+      {% assign prev_idx = forloop.index0 | minus: 1 %}
+      {% assign next_idx = forloop.index0 | plus: 1 %}
+      {% if prev_idx >= 0 %}
+        {% assign prev_item = s.posts[prev_idx] %}
+      {% endif %}
+      {% if next_idx < s.posts.size %}
+        {% assign next_item = s.posts[next_idx] %}
+      {% endif %}
+    {% endif %}
+  {% endfor %}
+{% endfor %}
+
+{% if matched_series %}
+<nav class="post-nav-grid" aria-label="系列上下篇">
+  {% if prev_item %}
+  <a class="post-nav-card is-prev" href="{{ prev_item.url | relative_url }}">
+    <span class="post-nav-label">← 系列上一篇</span>
+    <span class="post-nav-title">{{ prev_item.title }}</span>
+  </a>
+  {% elsif matched_series.overview_url and matched_series.overview_url != page.url %}
+  <a class="post-nav-card is-prev" href="{{ matched_series.overview_url | relative_url }}">
+    <span class="post-nav-label">← 返回导读</span>
+    <span class="post-nav-title">{{ matched_series.title }}</span>
+  </a>
+  {% else %}
+  <div></div>
+  {% endif %}
+
+  {% if next_item %}
+  <a class="post-nav-card is-next" href="{{ next_item.url | relative_url }}">
+    <span class="post-nav-label">系列下一篇 →</span>
+    <span class="post-nav-title">{{ next_item.title }}</span>
+  </a>
+  {% elsif matched_series.evidence_url %}
+  <a class="post-nav-card is-next" href="{{ matched_series.evidence_url | relative_url }}">
+    <span class="post-nav-label">延伸核查 →</span>
+    <span class="post-nav-title">{{ matched_series.short_title }} · {{ matched_series.evidence_label }}</span>
+  </a>
+  {% else %}
+  <div></div>
+  {% endif %}
+</nav>
+{% else %}
+{% assign prev_post = page.previous %}
+{% if prev_post and prev_post.title == 'template page' %}
+  {% assign prev_post = prev_post.previous %}
+{% endif %}
+{% assign next_post = page.next %}
+{% if next_post and next_post.title == 'template page' %}
+  {% assign next_post = next_post.next %}
+{% endif %}
+{% if prev_post or next_post %}
+<nav class="post-nav-grid" aria-label="相邻文章">
+  {% if prev_post %}
+  <a class="post-nav-card is-prev" href="{{ prev_post.url | relative_url }}">
+    <span class="post-nav-label">← 上一篇</span>
+    <span class="post-nav-title">{{ prev_post.title }}</span>
+  </a>
+  {% else %}
+  <div></div>
+  {% endif %}
+
+  {% if next_post %}
+  <a class="post-nav-card is-next" href="{{ next_post.url | relative_url }}">
+    <span class="post-nav-label">下一篇 →</span>
+    <span class="post-nav-title">{{ next_post.title }}</span>
+  </a>
+  {% else %}
+  <div></div>
+  {% endif %}
+</nav>
+{% endif %}
+{% endif %}

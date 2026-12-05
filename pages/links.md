@@ -1,29 +1,31 @@
 ---
 layout: page
-title: Links
-description: 没有链接的博客是孤独的
+title: 友情链接
+description: 常读的技术博客与社区站点。
 keywords: 友情链接
 comments: true
+toc: false
 menu: 链接
 permalink: /links/
 ---
 
-> God made relatives. Thank God we can choose our friends.
+## 常读站点
 
 <ul>
 {% for link in site.data.links %}
   {% if link.src == 'life' %}
-  <li><a href="{{ link.url }}" target="_blank">{{ link.name}}</a></li>
+  <li><a href="{{ link.url }}" target="_blank" rel="noopener">{{ link.name }}</a></li>
   {% endif %}
 {% endfor %}
 </ul>
 
-> 友情链接
+{% assign www_links = site.data.links | where: 'src', 'www' %}
+{% if www_links.size > 0 %}
+## 友情链接
 
 <ul>
-{% for link in site.data.links %}
-  {% if link.src == 'www' %}
-  <li><a href="{{ link.url }}" target="_blank">{{ link.name}}</a></li>
-  {% endif %}
+{% for link in www_links %}
+  <li><a href="{{ link.url }}" target="_blank" rel="noopener">{{ link.name }}</a></li>
 {% endfor %}
 </ul>
+{% endif %}

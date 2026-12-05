@@ -11,9 +11,6 @@ math: true
 last_modified_at: 2026-12-03
 ---
 
-> **Pekko CDC 深度源码系列导航**（源码基线：[`e8c674d`](https://github.com/Xuxiaotuan/pekko-reference/tree/e8c674d) · 历史全量 Fence 归档：[`v1-full-fence`](https://github.com/Xuxiaotuan/pekko-reference/tree/v1-full-fence)）
-> **（一）Shared Reader 与 Cluster Sharding（本篇）** · [（二）确定性身份与同事务 Ledger](/2026/10/18/pekko-cdc-2-recovery-contract/) · [（三）6 崩溃切点与在线物理回收](/2026/10/18/pekko-cdc-3-mysql-journal-experiment/) · [（四）无锁批转流与在线 DDL](/2026/10/18/pekko-cdc-4-protocol-design/) · [（五）源码对照 Flink CDC 3.6.0](/2026/10/18/pekko-cdc-5-flink-comparison/)
-
 一个 MySQL 实例有 70 多万张表，今天只同步 `orders_01` 到 `orders_05`，明天再增加 `orders_06` 和 `orders_07`。已有表继续追增量，新表先完成全量，再进入实时，整个过程不重启 Reader。
 
 这要求系统把三个数量彻底解耦：**目录里有多少张表、已经订阅多少张表、当前有多少张表正在消耗内存与数据库连接**，绝不能用同一个运行时对象表达。

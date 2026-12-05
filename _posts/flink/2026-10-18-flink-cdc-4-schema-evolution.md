@@ -13,10 +13,6 @@ permalink: /2026/10/18/flink-cdc-4-schema-evolution/
 mermaid: true
 ---
 
-[系列导读与验证材料](/flink-cdc-series/) · [一：一致性边界](/2026/10/18/flink-cdc-1-consistency/) · [二：增量快照](/2026/10/18/flink-cdc-2-incremental-snapshot/) · [三·上：Source 状态机](/2026/10/18/flink-cdc-3a-source-state/) · [三·下：故障恢复](/2026/10/18/flink-cdc-3b-checkpoint-recovery/) · [四：Schema 演进](/2026/10/18/flink-cdc-4-schema-evolution/) · [五：Paimon 提交](/2026/10/18/flink-cdc-5-paimon-commit/) · [Pekko CDC：执行模型与恢复协议](/pekko-cdc-series/)
-
----
-
 第三篇讨论了 Source 如何从快照切换到 binlog，以及如何从 Checkpoint 找回处理进度。现在再加一个条件：处理进度后面的记录，可能已经换了字段布局。只恢复“读到哪里”还不够，系统还必须知道“接下来这些字节应该按什么结构解释”，并让目标端及时准备好接受它们。
 
 本文沿着一条具体链路展开：MySQL 执行 ADD COLUMN，Source 捕获 DDL 并更新解码结构，Pipeline 将它转换成 SchemaChangeEvent，协调下游 flush，再调用目标连接器修改表结构。最后在链路中间注入失败，检查恢复后哪些动作会重做。

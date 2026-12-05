@@ -13,10 +13,6 @@ permalink: /2026/10/18/flink-cdc-5-paimon-commit/
 mermaid: true
 ---
 
-[系列导读与验证材料](/flink-cdc-series/) · [一：一致性边界](/2026/10/18/flink-cdc-1-consistency/) · [二：增量快照](/2026/10/18/flink-cdc-2-incremental-snapshot/) · [三·上：Source 状态机](/2026/10/18/flink-cdc-3a-source-state/) · [三·下：故障恢复](/2026/10/18/flink-cdc-3b-checkpoint-recovery/) · [四：Schema 演进](/2026/10/18/flink-cdc-4-schema-evolution/) · [五：Paimon 提交](/2026/10/18/flink-cdc-5-paimon-commit/) · [Pekko CDC：执行模型与恢复协议](/pekko-cdc-series/)
-
----
-
 前四篇讨论了 Source、Checkpoint 与 Schema 传播。本篇把问题落到真实目标：MySQL 的变更写入 Paimon 后，writer 缓冲何时处理，Schema 何时切换，数据何时可见，失败后又从哪里恢复？
 
 实验得到的关键区别是：**最终主键表与 MySQL 一致，不代表 changelog 没有重复，也不代表数据只在全局 Checkpoint 完成后可见。** 下文按 writer 缓冲 → Schema 切换 → 提交 → 恢复展开。正文保留机制与关键结果，实验步骤、补充核对及修订过程集中在附录。

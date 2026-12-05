@@ -14,7 +14,6 @@ tags:
 mermaid: true
 sequence: true
 ---
-# Flink 字段血缘系列（一）：从表级血缘到字段血缘
 
 仅凭 OpenLineage 的表级 lineage relation，只能确认 dataset 之间的流向，无法回答指标字段是怎样计算出来的。要回答这个问题，还必须区分参与值计算的字段、影响输入行集合的过滤条件和分组键，以及计划恢复后这些关系是否仍然存在。
 

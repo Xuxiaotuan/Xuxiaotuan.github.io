@@ -14,7 +14,6 @@ tags:
 mermaid: true
 sequence: true
 ---
-# Flink 字段血缘系列（二）：从 RelNode 到可传输关系
 
 第一篇说明了为什么把字段关系放进 Planner。本文沿代码展开这条链路：从提取器开始，经过 sink 绑定和提交载荷，最后到达 OpenLineage 事件。源码以 Flink 提交 `b5580495e00b16e81563f779737dd3359ee1f988` 为参照，链接固定在这一版本。
 

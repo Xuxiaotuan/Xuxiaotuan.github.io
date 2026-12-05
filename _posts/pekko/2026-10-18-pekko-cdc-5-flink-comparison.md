@@ -11,9 +11,6 @@ math: true
 last_modified_at: 2026-12-03
 ---
 
-> **Pekko CDC 深度源码系列导航**（源码基线：[`e8c674d`](https://github.com/Xuxiaotuan/pekko-reference/tree/e8c674d) · 历史全量 Fence 归档：[`v1-full-fence`](https://github.com/Xuxiaotuan/pekko-reference/tree/v1-full-fence)）
-> [（一）Shared Reader 与 Cluster Sharding](/2026/10/18/pekko-cdc-1-resident-tasks/) · [（二）确定性身份与同事务 Ledger](/2026/10/18/pekko-cdc-2-recovery-contract/) · [（三）6 崩溃切点与在线物理回收](/2026/10/18/pekko-cdc-3-mysql-journal-experiment/) · [（四）无锁批转流与在线 DDL](/2026/10/18/pekko-cdc-4-protocol-design/) · **（五）源码对照 Flink CDC 3.6.0（本篇）**
-
 把前面四篇的协议和实机结果收束到一个终极问题：**业界已经有非常成熟的 Flink CDC 3.6.0，为什么还要用 Apache Pekko + Pekko Streams 重做一套 CDC 引擎？两者在源码机制上到底差在哪里？**
 
 本文不做“谁更快”的情绪化跑分对比，而是把同一张动态加入的 `orders_06` 同时放进 **Flink CDC 3.6.0** 和 **Pekko CDC v2（`e8c674d`）** 的源码主路径里，从**状态承载模型、全局 Checkpoint vs 局部证据链、动态加减表隔离度、以及 K8s 实机资源模型**四个维度做一次彻底的工程对照。

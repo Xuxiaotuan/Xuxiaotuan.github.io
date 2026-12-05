@@ -11,9 +11,6 @@ math: true
 last_modified_at: 2026-12-03
 ---
 
-> **Pekko CDC 深度源码系列导航**（源码基线：[`e8c674d`](https://github.com/Xuxiaotuan/pekko-reference/tree/e8c674d) · 历史全量 Fence 归档：[`v1-full-fence`](https://github.com/Xuxiaotuan/pekko-reference/tree/v1-full-fence)）
-> [（一）Shared Reader 与 Cluster Sharding](/2026/10/18/pekko-cdc-1-resident-tasks/) · [（二）确定性身份与同事务 Ledger](/2026/10/18/pekko-cdc-2-recovery-contract/) · [（三）6 崩溃切点与在线物理回收](/2026/10/18/pekko-cdc-3-mysql-journal-experiment/) · **（四）无锁批转流与在线 DDL（本篇）** · [（五）源码对照 Flink CDC 3.6.0](/2026/10/18/pekko-cdc-5-flink-comparison/)
-
 在不锁源表（绝不使用 `FLUSH TABLES WITH READ LOCK`）的前提下，把一张正在持续被线上写入的大表 `orders_06` 从零同步到目标库，并在全量完成后无缝切换到实时 binlog 流，是所有 CDC 引擎最核心的协议难题。
 
 如果先扫全量再开 binlog，扫描期间的变更会丢失；如果先开 binlog 再扫全量，快照读出的可能是未来的值，与旧 binlog 交错产生脏覆盖。

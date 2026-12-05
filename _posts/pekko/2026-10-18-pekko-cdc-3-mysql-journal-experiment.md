@@ -11,9 +11,6 @@ math: true
 last_modified_at: 2026-12-03
 ---
 
-> **Pekko CDC 深度源码系列导航**（源码基线：[`e8c674d`](https://github.com/Xuxiaotuan/pekko-reference/tree/e8c674d) · 历史全量 Fence 归档：[`v1-full-fence`](https://github.com/Xuxiaotuan/pekko-reference/tree/v1-full-fence)）
-> [（一）Shared Reader 与 Cluster Sharding](/2026/10/18/pekko-cdc-1-resident-tasks/) · [（二）确定性身份与同事务 Ledger](/2026/10/18/pekko-cdc-2-recovery-contract/) · **（三）6 崩溃切点与在线物理回收（本篇）** · [（四）无锁批转流与在线 DDL](/2026/10/18/pekko-cdc-4-protocol-design/) · [（五）源码对照 Flink CDC 3.6.0](/2026/10/18/pekko-cdc-5-flink-comparison/)
-
 分布式数据同步最危险的时刻，从来不是进程干脆利落地抛异常退出，而是**进程在 `COMMIT` 返回前失去响应（Commit-Unknown）**，或者**死在目标库 `T`、控制面 `J`、日志确认 `ACK(L)` 与 Debezium 位点 `D` 之间的缝隙里**。
 
 如果恢复逻辑靠“超时就当没提交重试”或“查不到错就当成功了继续往前走”，在真实生产环境里早晚会撞上双写或丢数。

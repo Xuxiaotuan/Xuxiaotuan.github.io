@@ -13,10 +13,6 @@ permalink: /2026/10/18/flink-cdc-1-consistency/
 mermaid: true
 ---
 
-[系列导读与验证材料](/flink-cdc-series/) · [一：一致性边界](/2026/10/18/flink-cdc-1-consistency/) · [二：增量快照](/2026/10/18/flink-cdc-2-incremental-snapshot/) · [三·上：Source 状态机](/2026/10/18/flink-cdc-3a-source-state/) · [三·下：故障恢复](/2026/10/18/flink-cdc-3b-checkpoint-recovery/) · [四：Schema 演进](/2026/10/18/flink-cdc-4-schema-evolution/) · [五：Paimon 提交](/2026/10/18/flink-cdc-5-paimon-commit/) · [Pekko CDC：执行模型与恢复协议](/pekko-cdc-series/)
-
----
-
 一条订单在源库中经历了 `amount=100 → 200 → 300`，下游最终也是 `300`。这足以说明同步正确吗？
 
 如果下游是一张当前订单表，这个结果可能符合要求；如果下游要统计修改次数，丢掉中间的 `200` 就改变了计算结果；如果一次源端事务同时修改订单和库存，即使两张目标表最后都正确，也仍然需要检查读者是否曾看见半个事务。

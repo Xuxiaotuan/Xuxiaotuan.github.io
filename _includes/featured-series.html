@@ -1,0 +1,45 @@
+<div class="featured-series-section" id="featured-series">
+  <div class="section-heading-row">
+    <h2 class="section-heading-title">精选系列专栏</h2>
+    <a class="section-heading-link" href="{{ '/series/' | relative_url }}">查看全部 {{ site.data.series | size }} 个系列 →</a>
+  </div>
+
+  <div class="series-spotlight-grid">
+    {% for s in site.data.series %}
+    {% if s.featured %}
+    <div class="series-card">
+      <div>
+        <div class="series-card-eyebrow">
+          <span class="series-badge">{{ s.badge }}</span>
+          {% if s.baseline %}<span>{{ s.baseline }}</span>{% endif %}
+        </div>
+        <h3 class="series-card-title">
+          <a href="{{ s.overview_url | relative_url }}">{{ s.title }}</a>
+        </h3>
+        <p class="series-card-desc">{{ s.summary }}</p>
+      </div>
+      <div class="series-card-actions">
+        <a href="{{ s.overview_url | relative_url }}">系列导读 →</a>
+        {% if s.posts.first %}
+        <a href="{{ s.posts.first.url | relative_url }}">从第 1 篇读起</a>
+        {% endif %}
+        {% if s.evidence_url %}
+        <a href="{{ s.evidence_url | relative_url }}">{{ s.evidence_label }}</a>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+    {% endfor %}
+  </div>
+
+  <div class="series-compact-grid">
+    {% for s in site.data.series %}
+    {% if s.compact %}
+    <a class="series-compact-item" href="{{ s.overview_url | relative_url }}">
+      <span class="series-compact-title">{{ s.short_title }}</span>
+      <span class="series-compact-meta">{{ s.badge }} →</span>
+    </a>
+    {% endif %}
+    {% endfor %}
+  </div>
+</div>

@@ -14,7 +14,6 @@ tags:
 mermaid: true
 sequence: true
 ---
-# Flink 字段血缘系列（三）：从开源分析到 Flink 原生解析
 
 前两篇讨论了 Flink 核心改造，但这不是这条路线的起点。最初使用并扩展的是 `flink-sql-lineage`：把 schema、SQL 和 listener 事件接起来，再继续处理 Planner、JobGraph 和 OpenLineage 之间的交付链路。本文将 Dinky 的平台侧分析也放进同一条业务链路中比较。
 

@@ -1,14 +1,10 @@
 ---
 layout: default
 class: home
-css: ['pages/index.css']
+menu: 首页
 comments: false
 ---
 
-{% assign assets_base_url = site.url %}
-{% if site.cdn.jsdelivr.enabled %}
-{% assign assets_base_url = "https://fastly.jsdelivr.net/gh/" | append: site.repository | append: '@' | append: site.github.build_revision %}
-{% endif %}
 <section class="banner">
     <div class="collection-head">
       <div class="container">
@@ -16,20 +12,27 @@ comments: false
           <div class="column two-thirds">
             <div class="collection-title">
               <h1 class="collection-header" id="sub-title"><span>{{ site.subtitle }}</span></h1>
+              {% if site.tagline %}
+              <p class="home-tagline">{{ site.tagline }}</p>
+              {% endif %}
               <div class="collection-info">
-                <span class="meta-info mobile-hidden">
+                <span class="meta-info">
                   <span class="octicon octicon-location"></span>
                   {{ site.location }}
                 </span>
                 {% if site.organization %}
                 <span class="meta-info">
                   <span class="octicon octicon-organization"></span>
-                  <a href="{{ site.organization_url }}" target="_blank">{{ site.organization }}</a>
+                  <a href="{{ site.organization_url }}" target="_blank" rel="noopener">{{ site.organization }}</a>
                 </span>
                 {% endif %}
                 <span class="meta-info">
                   <span class="octicon octicon-mark-github"></span>
-                  <a href="https://github.com/{{ site.github_username }}" target="_blank">{{ site.github_username }}</a>
+                  <a href="https://github.com/{{ site.github_username }}" target="_blank" rel="noopener">{{ site.github_username }}</a>
+                </span>
+                <span class="meta-info">
+                  <span class="octicon octicon-book"></span>
+                  <a href="{{ '/series/' | relative_url }}">{{ site.data.series | size }} 个技术专栏</a>
                 </span>
               </div>
             </div>
@@ -41,51 +44,67 @@ comments: false
 <!-- /.banner -->
 <section class="container content">
     <div class="columns">
-        <div class="column two-thirds" >
+        <div class="column two-thirds">
+            {% if paginator.page == 1 %}
+              {% include featured-series.html %}
+              <div class="section-heading-row">
+                <h2 class="section-heading-title">最新文章</h2>
+                <a class="section-heading-link" href="{{ '/archives/' | relative_url }}">按年份归档 →</a>
+              </div>
+            {% endif %}
+
             <ol class="repo-list">
               {% for post in site.posts %}
-              {% if paginator.page == 1 %}
-              {% if post.topmost == true %}
+              {% if paginator.page == 1 and post.topmost == true and post.title != 'template page' %}
               <li class="repo-list-item">
                 <h3 class="repo-list-name">
-                  <a href="{{ site.url }}{{ post.url }}"><span class="top-most-flag">[置顶]</span>{{ post.title }}</a>
+                  <a href="{{ post.url | relative_url }}"><span class="top-most-flag">置顶</span>{{ post.title }}</a>
                 </h3>
                 <p class="repo-list-description">
-                {{ post.excerpt | strip_html | strip }}
+                {% if post.description %}{{ post.description }}{% else %}{{ post.excerpt | strip_html | strip }}{% endif %}
                 </p>
                 <p class="repo-list-meta">
                 <span class="meta-info">
                   <span class="octicon octicon-calendar"></span> {{ post.date | date: "%Y/%m/%d" }}
                 </span>
+                {% if post.last_modified_at %}
+                <span class="meta-info">
+                  <span class="octicon octicon-sync"></span> 更新 {{ post.last_modified_at | date: "%Y/%m/%d" }}
+                </span>
+                {% endif %}
                 {% for cat in post.categories %}
                 <span class="meta-info">
                   <span class="octicon octicon-file-directory"></span>
-                  <a href="{{ site.url }}/categories/#{{ cat }}" title="{{ cat }}">{{ cat }}</a>
+                  <a href="{{ '/categories/' | relative_url }}#{{ cat }}" title="{{ cat }}">{{ cat }}</a>
                 </span>
                 {% endfor %}
                 </p>
               </li>
               {% endif %}
-              {% endif %}
               {% endfor %}
 
               {% for post in paginator.posts %}
-              {% if post.topmost != true %}
+              {% if post.topmost != true and post.title != 'template page' %}
               <li class="repo-list-item">
                 <h3 class="repo-list-name">
-                  <a href="{{ site.url }}{{ post.url }}">{{ post.title }}</a>
+                  <a href="{{ post.url | relative_url }}">{{ post.title }}</a>
                 </h3>
                 <p class="repo-list-description">
-                {{ post.excerpt | strip_html | strip }}
+                {% if post.description %}{{ post.description }}{% else %}{{ post.excerpt | strip_html | strip }}{% endif %}
                 </p>
                 <p class="repo-list-meta">
                 <span class="meta-info">
                   <span class="octicon octicon-calendar"></span> {{ post.date | date: "%Y/%m/%d" }}
                 </span>
+                {% if post.last_modified_at %}
+                <span class="meta-info">
+                  <span class="octicon octicon-sync"></span> 更新 {{ post.last_modified_at | date: "%Y/%m/%d" }}
+                </span>
+                {% endif %}
                 {% for cat in post.categories %}
                 <span class="meta-info">
                   <span class="octicon octicon-file-directory"></span>
-                  <a href="{{ site.url }}/categories/#{{ cat }}" title="{{ cat }}">{{ cat }}</a>
+                  <a href="{{ '/categories/' | relative_url }}#{{ cat }}" title="{{ cat }}">{{ cat }}</a>
                 </span>
                 {% endfor %}
                 </p>
@@ -105,18 +124,18 @@ comments: false
       <div class="btn-group">
         {% if paginator.previous_page %}
           {% if paginator.previous_page == 1 %}
-              <a href="{{ site.url }}/" class="btn btn-outline">&laquo;</a>
+              <a href="{{ '/' | relative_url }}" class="btn btn-outline">&laquo;</a>
           {% else %}
-              <a href="{{ site.url }}/page{{paginator.previous_page}}"  class="btn btn-outline">&laquo;</a>
+              <a href="{{ '/page' | append: paginator.previous_page | relative_url }}" class="btn btn-outline">&laquo;</a>
           {% endif %}
         {% else %}
-            <button disabled="disabled" href="javascript:;" class="btn btn-outline">&laquo;</button>
+            <button disabled="disabled" type="button" class="btn btn-outline">&laquo;</button>
         {% endif %}
 
         {% if paginator.page == 1 %}
             <a href="javascript:;" class="active btn btn-outline">1</a>
         {% else %}
-            <a href="{{ site.url }}/"  class="btn btn-outline">1</a>
+            <a href="{{ '/' | relative_url }}" class="btn btn-outline">1</a>
         {% endif %}
 
         {% assign aroundSize = 2 %}
@@ -126,38 +145,38 @@ comments: false
         {% endif %}
         {% assign midEndPage = paginator.page | plus: aroundSize %}
         {% if midEndPage >= paginator.total_pages %}
-            {% assign midEndPage = paginator.total_pages | minus:1 %}
+            {% assign midEndPage = paginator.total_pages | minus: 1 %}
         {% endif %}
         {% assign tmpPage = aroundSize | plus: 2 %}
         {% if paginator.page > tmpPage %}
-          <button disabled="disabled" href="javascript:;" class="btn btn-outline">...</button>
+          <button disabled="disabled" type="button" class="btn btn-outline">...</button>
         {% endif %}
 
         {% for count in (midStartPage..midEndPage) %}
           {% if count == paginator.page %}
-            <a href="jaavascript:;" class="active btn btn-outline">{{count}}</a>
+            <a href="javascript:;" class="active btn btn-outline">{{ count }}</a>
           {% else %}
-            <a href="{{ site.url }}/page{{count}}"  class="btn btn-outline">{{count}}</a>
+            <a href="{{ '/page' | append: count | relative_url }}" class="btn btn-outline">{{ count }}</a>
           {% endif %}
         {% endfor %}
 
         {% assign tmpPage = paginator.page | plus: aroundSize | plus: 1 %}
         {% if paginator.total_pages > tmpPage %}
-          <button disabled="disabled" href="javascript:;" class="btn btn-outline">...</button>
+          <button disabled="disabled" type="button" class="btn btn-outline">...</button>
         {% endif %}
 
         {% if paginator.total_pages > 1 %}
           {% if paginator.page == paginator.total_pages %}
-              <a href="jaavascript:;" class="active btn btn-outline">{{paginator.total_pages}}</a>
+              <a href="javascript:;" class="active btn btn-outline">{{ paginator.total_pages }}</a>
           {% else %}
-              <a href="{{ site.url }}/page{{paginator.total_pages}}"  class="btn btn-outline">{{paginator.total_pages}}</a>
+              <a href="{{ '/page' | append: paginator.total_pages | relative_url }}" class="btn btn-outline">{{ paginator.total_pages }}</a>
           {% endif %}
         {% endif %}
 
         {% if paginator.next_page %}
-            <a href="{{ site.url }}/page{{paginator.next_page}}"  class="btn btn-outline">&raquo;</a>
+            <a href="{{ '/page' | append: paginator.next_page | relative_url }}" class="btn btn-outline">&raquo;</a>
         {% else %}
-            <button disabled="disabled" href="javascript:;" class="btn btn-outline">&raquo;</button>
+            <button disabled="disabled" type="button" class="btn btn-outline">&raquo;</button>
         {% endif %}
         </div>
     </div>

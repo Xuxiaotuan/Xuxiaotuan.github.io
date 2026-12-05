@@ -13,10 +13,6 @@ permalink: /2026/10/18/flink-cdc-2-incremental-snapshot/
 mermaid: true
 ---
 
-[系列导读与验证材料](/flink-cdc-series/) · [一：一致性边界](/2026/10/18/flink-cdc-1-consistency/) · [二：增量快照](/2026/10/18/flink-cdc-2-incremental-snapshot/) · [三·上：Source 状态机](/2026/10/18/flink-cdc-3a-source-state/) · [三·下：故障恢复](/2026/10/18/flink-cdc-3b-checkpoint-recovery/) · [四：Schema 演进](/2026/10/18/flink-cdc-4-schema-evolution/) · [五：Paimon 提交](/2026/10/18/flink-cdc-5-paimon-commit/) · [Pekko CDC：执行模型与恢复协议](/pekko-cdc-series/)
-
----
-
 [第一篇](/2026/10/18/flink-cdc-1-consistency/)区分了状态一致、事件历史与端到端提交。这一篇进入增量快照的核心：数据库持续写入时，一次 SELECT 的结果如何与 binlog 对齐；多个 Chunk 在不同时间完成后，如何拼成可以继续追赶的表状态。
 
 关键结论是：**每个 Chunk 先用窗口日志把自己的扫描结果归一到自己的 HIGH；持续日志再从最小 HIGH 起读，按每个 Chunk 的 HIGH 消除已经包含在快照中的变化。** 快照阶段结束时，各 Chunk 可以对应不同的时间边界。把它们对齐到同一个日志位置，还需要后续日志。

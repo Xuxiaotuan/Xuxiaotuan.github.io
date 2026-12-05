@@ -11,9 +11,6 @@ math: true
 last_modified_at: 2026-12-03
 ---
 
-> **Pekko CDC 深度源码系列导航**（源码基线：[`e8c674d`](https://github.com/Xuxiaotuan/pekko-reference/tree/e8c674d) · 历史全量 Fence 归档：[`v1-full-fence`](https://github.com/Xuxiaotuan/pekko-reference/tree/v1-full-fence)）
-> [（一）Shared Reader 与 Cluster Sharding](/2026/10/18/pekko-cdc-1-resident-tasks/) · **（二）确定性身份与同事务 Ledger（本篇）** · [（三）6 崩溃切点与在线物理回收](/2026/10/18/pekko-cdc-3-mysql-journal-experiment/) · [（四）无锁批转流与在线 DDL](/2026/10/18/pekko-cdc-4-protocol-design/) · [（五）源码对照 Flink CDC 3.6.0](/2026/10/18/pekko-cdc-5-flink-comparison/)
-
 `orders_06.id=4` 在全量初始化期间发生了一次 UPDATE。Reader 收到了 Debezium 的 `SourceRecord`，目标库最终也出现了新值。但在分布式故障恢复语境下，**“目标库里看到了新值”远远不足以说明事件已被 CDC 正确接受**。
 
 如果在目标提交后、位点更新前进程崩溃，重启后重放同一批数据，系统必须能在不依赖“上次应该成功了”的猜测前提下，用确定性证据回答五个问题：

@@ -13,10 +13,6 @@ permalink: /2026/10/18/flink-cdc-3a-source-state/
 mermaid: true
 ---
 
-[系列导读与验证材料](/flink-cdc-series/) · [一：一致性边界](/2026/10/18/flink-cdc-1-consistency/) · [二：增量快照](/2026/10/18/flink-cdc-2-incremental-snapshot/) · [三·上：Source 状态机](/2026/10/18/flink-cdc-3a-source-state/) · [三·下：故障恢复](/2026/10/18/flink-cdc-3b-checkpoint-recovery/) · [四：Schema 演进](/2026/10/18/flink-cdc-4-schema-evolution/) · [五：Paimon 提交](/2026/10/18/flink-cdc-5-paimon-commit/) · [Pekko CDC：执行模型与恢复协议](/pekko-cdc-series/)
-
----
-
 增量快照解决了一个 Chunk 内如何把全量读取与并发变更合并的问题。把多个 Chunk 放到并行 Source 中，还会出现另一个问题：某个 Reader 已经读完，不代表其他 Reader 的结果已经进入下游；所有 Reader 都报告完成，也不代表这些完成事实已经形成可恢复的状态。此时直接启动 binlog，可能让同一主键的后续更新越过尚在传输的快照结果。
 
 Flink CDC 因而需要一套跨 Reader、Enumerator 和 Flink Runtime 的协议。它既要决定谁拥有每个 Split，又要把快照结束、完成确认、Checkpoint 和 binlog 分配连接起来。第三篇拆成上下两篇：本篇讲状态归属与切换条件；[下篇](/2026/10/18/flink-cdc-3b-checkpoint-recovery/)讲恢复点、故障窗口和真实作业重启实验。原先五个主题保持不变，第三个主题分成两个阅读单元。

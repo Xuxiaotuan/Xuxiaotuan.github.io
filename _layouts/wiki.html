@@ -2,34 +2,30 @@
 layout: default
 ---
 
-{% assign assets_base_url = site.url %}
-{% if site.cdn.jsdelivr.enabled %}
-{% assign assets_base_url = "https://fastly.jsdelivr.net/gh/" | append: site.repository | append: '@' | append: site.github.build_revision %}
-{% endif %}
-<section class="collection-head small geopattern" data-pattern-id="{{ page.title | truncate: 15, ''}}">
+<section class="collection-head small">
 <div class="container">
   <div class="columns">
     <div class="column three-fourths">
       <div class="collection-title">
         <h1 class="collection-header">{% if page.cate1 %}{{ page.cate1 }} - {% endif %}{% if page.cate2 %}{{ page.cate2 }} - {% endif %}{{ page.title }}</h1>
+        {% if page.description %}
+        <p class="page-lead-desc">{{ page.description }}</p>
+        {% endif %}
         <div class="collection-info">
           {% if page.url != '/wiki/' %}
           <span class="meta-info">
             <span class="octicon octicon-file-directory"></span>
-            <a href="{{ site.url }}/wiki/" title="Wiki">Wiki</a>
+            <a href="{{ '/wiki/' | relative_url }}" title="维基">维基</a>
           </span>
           {% endif %}
           {% if page.cate1 %}
           <span class="meta-info">
             <span class="octicon octicon-file-directory"></span>
-            <a href="{{ site.url }}/wiki/#{{ page.cate1 | downcase | replace: ' ', '-'}}" title="{{ page.cate1 }}">{{ page.cate1 }}</a>
+            <a href="{{ '/wiki/' | relative_url }}#{{ page.cate1 | downcase | replace: ' ', '-' }}" title="{{ page.cate1 }}">{{ page.cate1 }}</a>
           </span>
           {% endif %}
         </div>
       </div>
-    </div>
-    <div class="column one-fourth mobile-hidden">
-      {% include sidebar-qrcode.html %}
     </div>
   </div>
 </div>
@@ -37,9 +33,10 @@ layout: default
 <!-- / .banner -->
 <section class="container content">
 <div class="columns">
-  <div class="column three-fourths" >
+  <div class="column three-fourths">
     {% include content-header-ad.html %}
     <article class="article-content markdown-body">
+    <div id="mobile-toc-slot"></div>
     {{ content }}
     {% include copyright.html %}
     </article>
@@ -53,8 +50,10 @@ layout: default
   </div>
   <div class="column one-fourth">
     {% include sidebar-search.html %}
-    {% include sidebar-post-nav.html %}
-    {% include sidebar-detail-ad.html %}
+    <div class="toc-sticky-container">
+      {% include sidebar-post-nav.html %}
+      {% include sidebar-detail-ad.html %}
+    </div>
   </div>
 </div>
 </section>

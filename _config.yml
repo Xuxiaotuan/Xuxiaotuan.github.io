@@ -6,7 +6,8 @@ url: https://xuyinyin.cn
 date_format: "ordinal"
 title: 梦洛河
 subtitle: "Xuxiaotuan"
-description: "问君能有几多愁"
+tagline: "专注于分布式数据同步（CDC）、流计算内核与云原生数据基础设施"
+description: "围绕 Apache Pekko、Flink CDC、Paimon 与 SeaTunnel 的源码拆解、恢复协议设计与实机验证笔记。"
 keywords: xxt, Xuxiaotuan, 梦洛河, 许小团
 timezone: Asia/Shanghai
 encoding: "utf-8"
@@ -73,18 +74,20 @@ navs:
     label: 首页
 
   -
+    href: /series/
+    label: 专栏
+
+  -
     href: /categories/
     label: 分类
 
   -
     href: /archives/
     label: 归档
-    mobile-hidden: true
 
   -
     href: /open-source/
     label: 开源
-    mobile-hidden: true
 
   -
     href: /fragments/
@@ -97,7 +100,6 @@ navs:
   -
     href: /links/
     label: 链接
-    mobile-hidden: true
 
   -
     href: /about/

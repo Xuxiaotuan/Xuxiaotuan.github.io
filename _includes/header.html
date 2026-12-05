@@ -1,10 +1,24 @@
 <!DOCTYPE html>
-<html lang="zh-cmn-Hans" prefix="og: http://ogp.me/ns#" class="han-init">
+<html lang="zh-cmn-Hans" prefix="og: http://ogp.me/ns#">
 <head>
     <meta charset="utf-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{% if page.title %}{{ page.title }} &mdash; {% endif %}{{ site.title }}</title>
+    <script>
+      (function() {
+        try {
+          var saved = localStorage.getItem('xxt-theme');
+          var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var theme = saved || (prefersDark ? 'dark' : 'light');
+          document.documentElement.setAttribute('data-theme', theme);
+        } catch (e) {}
+      })();
+    </script>
+    {% assign assets_base_url = site.baseurl %}
+    {% if site.cdn.jsdelivr.enabled %}
+    {% assign assets_base_url = "https://fastly.jsdelivr.net/gh/" | append: site.repository | append: '@' | append: site.github.build_revision %}
+    {% endif %}
     <link rel="stylesheet" href="{{ assets_base_url }}/assets/vendor/primer-css/css/primer.css">
     <link rel="stylesheet" href="{{ assets_base_url }}/assets/css/components/collection.css">
     <link rel="stylesheet" href="{{ assets_base_url }}/assets/css/components/repo-card.css">
@@ -15,25 +29,21 @@
     <link rel="stylesheet" href="{{ assets_base_url }}/assets/css/posts/index.css">
     <link rel="stylesheet" href="{{ assets_base_url }}/assets/vendor/octicons/octicons/octicons.css">
     {% assign highlight_base_url = 'https://fastly.jsdelivr.net/gh/mzlogin/rouge-themes@a30a55be87b5211aed55cec58f93564d8e7ddad6/dist' %}
-    <link rel="stylesheet" href="{{ highlight_base_url }}/{{ site.highlight_theme}}.css">
+    <link rel="stylesheet" href="{{ highlight_base_url }}/{{ site.highlight_theme }}.css">
     {% if site.components.share.enabled %}
     <link rel="stylesheet" href="{{ assets_base_url }}/assets/vendor/share.js/dist/css/share.min.css">
     {% endif %}
-    {% if site.components.fancybox.enabled %}
-    <link rel="stylesheet" href="https://fastly.jsdelivr.net/npm/@fancyapps/ui@4.0/dist/fancybox.css"/>
-    {% endif %}
-    <!-- Latest compiled and minified CSS -->
     {% for css in page.css %}
-    <link rel="stylesheet" href="{{ assets_base_url }}/assets/css/{{css}}">
+    <link rel="stylesheet" href="{{ assets_base_url }}/assets/css/{{ css }}">
     {% endfor %}
     <link rel="stylesheet" href="{{ assets_base_url }}/assets/css/globals/theme.css">
 
     {% if site.ios_app_name %}
-       <meta name="apple-mobile-web-app-capable" content="yes">
-       <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
     {% endif %}
     <link rel="canonical" href="{{ page.url | prepend: site.url }}">
-    <link rel="alternate" type="application/atom+xml" title="{{ site.title }}" href="{{ site.url }}{{ site.subscribe_rss }}">
+    <link rel="alternate" type="application/atom+xml" title="{{ site.title }}" href="{{ site.subscribe_rss | relative_url }}">
     <link rel="shortcut icon" href="{{ assets_base_url }}/favicon.ico">
     {% if page.title %}
     <meta property="og:title" content="{{ page.title }}">
@@ -42,17 +52,17 @@
       {% else %}
       {% assign keywords = site.keywords %}
       {% endif %}
-    <meta name="keywords" content="{{ keywords | strip_html | strip_newlines}}">
-    <meta name="og:keywords" content="{{ keywords | strip_html | strip_newlines}}">
-      {% if page.excerpt %}
-    <meta name="description" content="{{ page.excerpt | strip_html | strip_newlines}}">
-    <meta name="og:description" content="{{ page.excerpt | strip_html | strip_newlines}}">
-      {% else if page.description %}
-    <meta name="description" content="{{ page.description | strip_html | strip_newlines}}">
-    <meta name="og:description" content="{{ page.description | strip_html | strip_newlines}}">
-      {% else if content %}
+    <meta name="keywords" content="{{ keywords | strip_html | strip_newlines }}">
+    <meta property="og:keywords" content="{{ keywords | strip_html | strip_newlines }}">
+      {% if page.description %}
+    <meta name="description" content="{{ page.description | strip_html | strip_newlines }}">
+    <meta property="og:description" content="{{ page.description | strip_html | strip_newlines }}">
+      {% elsif page.excerpt %}
+    <meta name="description" content="{{ page.excerpt | strip_html | strip_newlines }}">
+    <meta property="og:description" content="{{ page.excerpt | strip_html | strip_newlines }}">
+      {% elsif content %}
     <meta name="description" content="{{ content | strip_html | strip_newlines | truncatewords: 100 }}">
-    <meta name="og:description" content="{{ content | strip_html | strip_newlines | truncatewords: 100 }}">
+    <meta property="og:description" content="{{ content | strip_html | strip_newlines | truncatewords: 100 }}">
       {% endif %}
     {% else %}
     <meta name="keywords" content="{{ site.keywords }}">
@@ -60,10 +70,8 @@
     {% endif %}
     {% if page.og_image_url %}
     <meta property="og:image" content="{{ page.og_image_url }}">
-    {% else %}
-        {% if page.photo_url %}
+    {% elsif page.photo_url %}
     <meta property="og:image" content="{{ page.photo_url }}">
-        {% endif %}
     {% endif %}
     <meta property="og:url" content="{{ site.url }}{{ page.url | remove_first:'index.html' }}">
     <meta property="og:site_name" content="{{ site.title }}">
@@ -74,38 +82,66 @@
     {% endif %}
 
     <script src="{{ assets_base_url }}/assets/vendor/jquery/dist/jquery.min.js"></script>
+    <script>
+      window.XXT_CONFIG = {
+        searchJsonUrl: "{{ '/assets/search_data.json' | relative_url }}"
+      };
+    </script>
     <script src="{{ assets_base_url }}/assets/js/main.js"></script>
 
-    {% if site.google.adsense.enabled and site.url contains 'mazhuang.org' %}
-    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7093222719567591" crossorigin="anonymous"></script>
-    {% endif %}
-
     {% if site.google.analytics_id %}
-    <!-- Global site tag (gtag.js) - Google Analytics -->
     <script async src="https://www.googletagmanager.com/gtag/js?id={{ site.google.analytics_id }}"></script>
     <script>
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
       gtag('js', new Date());
-
       gtag('config', '{{ site.google.analytics_id }}');
     </script>
     {% endif %}
 </head>
 <body class="{{ page.class }}" data-mz="{{ page.class }}">
     <header class="site-header">
-        <div class="container">
-            <h1><a href="{{ site.url }}/" title="{{ site.title }}">{{ site.title }}</a></h1>
-            <button class="collapsed mobile-visible" type="button" onclick="toggleMenu();">
-              <span class="icon-bar"></span>
-              <span class="icon-bar"></span>
-              <span class="icon-bar"></span>
-            </button>
-            <nav class="site-header-nav" role="navigation">
+        <div class="container site-header-inner">
+            <div class="site-header-top">
+                <h1 class="site-brand">
+                    <a href="{{ '/' | relative_url }}" title="{{ site.title }}">{{ site.title }}</a>
+                    <span class="site-brand-sub">{{ site.subtitle }}</span>
+                </h1>
+                <div class="site-header-actions-bar">
+                    <button type="button" class="header-util-btn js-open-search" aria-label="站内搜索 (⌘K)" title="搜索文章与专栏 (⌘K 或 /)">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                        <span class="header-util-label">搜索</span>
+                        <kbd class="header-kbd mobile-hidden">⌘K</kbd>
+                    </button>
+                    <button type="button" class="header-util-btn header-icon-btn js-theme-toggle" aria-label="切换明暗主题" title="切换明暗阅读模式">
+                        <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
+                        <svg class="icon-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+                    </button>
+                    <a class="header-util-btn header-icon-btn mobile-hidden" href="{{ site.subscribe_rss | relative_url }}" title="RSS 订阅" aria-label="RSS 订阅">
+                        <span class="octicon octicon-rss"></span>
+                    </a>
+                    <button class="collapsed mobile-menu-btn mobile-visible" type="button" aria-expanded="false" aria-label="展开导航菜单" onclick="toggleMenu(this);">
+                        <span class="icon-bar"></span>
+                        <span class="icon-bar"></span>
+                        <span class="icon-bar"></span>
+                    </button>
+                </div>
+            </div>
+            <nav class="site-header-nav" id="site-header-nav" role="navigation" aria-label="主导航">
                 {% for nav in site.navs %}
-                <a href="{{ site.url }}{{ nav.href }}" class="{% if nav.mobile-hidden %}mobile-hidden {% endif %}{% if page.menu == nav.label %}selected {% endif %}site-header-nav-item" target="{{ nav.target | default: _self }}" title="{{ nav.label }}">{{ nav.label }}</a>
+                {% assign is_selected = false %}
+                {% if page.menu == nav.label %}
+                  {% assign is_selected = true %}
+                {% elsif nav.href == '/' and (page.url == '/' or page.url contains '/page') %}
+                  {% assign is_selected = true %}
+                {% elsif nav.href == '/series/' and (page.url == '/series/' or page.url contains '/pekko-cdc-series/' or page.url contains '/flink-cdc-series/') %}
+                  {% assign is_selected = true %}
+                {% elsif nav.href != '/' and page.url == nav.href %}
+                  {% assign is_selected = true %}
+                {% endif %}
+                <a href="{{ nav.href | relative_url }}" class="{% if is_selected %}selected {% endif %}site-header-nav-item" target="{{ nav.target | default: '_self' }}" title="{{ nav.label }}">{{ nav.label }}</a>
                 {% endfor %}
-                <a class="mobile-hidden" href="{{ site.url }}{{ site.subscribe_rss }}"><span class="octicon octicon-rss" style="color:orange;"></span></a>
+                <a class="site-header-nav-item mobile-visible" href="{{ site.subscribe_rss | relative_url }}" title="RSS 订阅">RSS</a>
             </nav>
         </div>
     </header>
