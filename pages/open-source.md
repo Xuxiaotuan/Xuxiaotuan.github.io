@@ -29,9 +29,9 @@ permalink: /open-source/
     <p class="repo-list-description">{{ repo.description }}</p>
     {% endif %}
     <p class="repo-list-meta">
-      <span class="meta-info"><span class="octicon octicon-star"></span> {{ repo.stargazers_count }}</span>
-      <span class="meta-info"><span class="octicon octicon-git-branch"></span> {{ repo.forks_count }}</span>
-      <span class="meta-info"><span class="octicon octicon-clock"></span> {{ repo.updated_at | date: '%Y-%m-%d' }}</span>
+      <span class="meta-info">{% include icon.html name="star" %} {{ repo.stargazers_count }}</span>
+      <span class="meta-info">{% include icon.html name="branch" %} {{ repo.forks_count }}</span>
+      <span class="meta-info">{% include icon.html name="clock" %} {{ repo.updated_at | date: '%Y-%m-%d' }}</span>
     </p>
   </div>
 {% endfor %}

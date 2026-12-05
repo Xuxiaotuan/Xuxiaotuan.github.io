@@ -17,21 +17,21 @@ comments: false
               {% endif %}
               <div class="collection-info">
                 <span class="meta-info">
-                  <span class="octicon octicon-location"></span>
+                  {% include icon.html name="location" %}
                   {{ site.location }}
                 </span>
                 {% if site.organization %}
                 <span class="meta-info">
-                  <span class="octicon octicon-organization"></span>
+                  {% include icon.html name="org" %}
                   <a href="{{ site.organization_url }}" target="_blank" rel="noopener">{{ site.organization }}</a>
                 </span>
                 {% endif %}
                 <span class="meta-info">
-                  <span class="octicon octicon-mark-github"></span>
+                  {% include icon.html name="github" size="13" %}
                   <a href="https://github.com/{{ site.github_username }}" target="_blank" rel="noopener">{{ site.github_username }}</a>
                 </span>
                 <span class="meta-info">
-                  <span class="octicon octicon-book"></span>
+                  {% include icon.html name="book" %}
                   <a href="{{ '/series/' | relative_url }}">{{ site.data.series | size }} 个技术专栏</a>
                 </span>
               </div>
@@ -65,16 +65,16 @@ comments: false
                 </p>
                 <p class="repo-list-meta">
                 <span class="meta-info">
-                  <span class="octicon octicon-calendar"></span> {{ post.date | date: "%Y/%m/%d" }}
+                  {% include icon.html name="calendar" %} {{ post.date | date: "%Y/%m/%d" }}
                 </span>
                 {% if post.last_modified_at %}
                 <span class="meta-info">
-                  <span class="octicon octicon-sync"></span> 更新 {{ post.last_modified_at | date: "%Y/%m/%d" }}
+                  {% include icon.html name="sync" %} 更新 {{ post.last_modified_at | date: "%Y/%m/%d" }}
                 </span>
                 {% endif %}
                 {% for cat in post.categories %}
                 <span class="meta-info">
-                  <span class="octicon octicon-file-directory"></span>
+                  {% include icon.html name="folder" %}
                   <a href="{{ '/categories/' | relative_url }}#{{ cat }}" title="{{ cat }}">{{ cat }}</a>
                 </span>
                 {% endfor %}
@@ -94,16 +94,16 @@ comments: false
                 </p>
                 <p class="repo-list-meta">
                 <span class="meta-info">
-                  <span class="octicon octicon-calendar"></span> {{ post.date | date: "%Y/%m/%d" }}
+                  {% include icon.html name="calendar" %} {{ post.date | date: "%Y/%m/%d" }}
                 </span>
                 {% if post.last_modified_at %}
                 <span class="meta-info">
-                  <span class="octicon octicon-sync"></span> 更新 {{ post.last_modified_at | date: "%Y/%m/%d" }}
+                  {% include icon.html name="sync" %} 更新 {{ post.last_modified_at | date: "%Y/%m/%d" }}
                 </span>
                 {% endif %}
                 {% for cat in post.categories %}
                 <span class="meta-info">
-                  <span class="octicon octicon-file-directory"></span>
+                  {% include icon.html name="folder" %}
                   <a href="{{ '/categories/' | relative_url }}#{{ cat }}" title="{{ cat }}">{{ cat }}</a>
                 </span>
                 {% endfor %}

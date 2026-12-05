@@ -142,25 +142,15 @@ collections:
 # ---------------- #
 #      Comments    #
 # ---------------- #
-# Comments are disabled until a provider that does not expose client secrets is configured.
+# 如需开启评论，推荐使用 giscus（基于 GitHub Discussions，自动跟随明暗主题）
 comments_provider:
-# disqus 配置参考：https://disqus.com
-disqus:
-    username: 
-# utterances 配置参考：https://utteranc.es/
 utterances:
-    repo: mzlogin/blog-comments
-# beaudar 配置参考：https://beaudar.lipk.org/
-beaudar:
-    repo: mzlogin/blog-comments
-# giscus 配置参考：https://giscus.app/zh-CN
+    repo: # Xuxiaotuan/Xuxiaotuan.github.io
 giscus:
-    repo: mzlogin/blog-comments
-    repo-id: MDEwOlJlcG9zaXRvcnk5MzEyNzkxNw==
+    repo: # Xuxiaotuan/Xuxiaotuan.github.io
+    repo-id:
     category: Announcements
-    category-id: DIC_kwDOBY0E7c4CRtg9
-# 在使用其它评论组件时可点击显示 Disqus
-lazy_load_disqus : false
+    category-id:
 
 # ---------------- #
 #      Search      #

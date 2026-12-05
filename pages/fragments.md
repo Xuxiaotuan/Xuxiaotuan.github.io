@@ -36,7 +36,7 @@ permalink: /fragments/
 <ul class="posts-list">
 {% for item in site.fragments %}
 {% if item.title != "Fragment Template" %}
-<li class="posts-list-item listing-item" tags="{% for tag in item.tags %}{{ tag }} {% endfor %}">
+<li class="posts-list-item listing-item" data-tags="{% for tag in item.tags %}{{ tag }} {% endfor %}">
   <a href="{{ item.url | relative_url }}">{{ item.title }}</a>
   {% for tag in item.tags %}
   <a class="category-pill" style="padding: 1px 7px; font-size: 11.5px;" href="{{ '/fragments/' | relative_url }}?tag={{ tag }}" title="{{ tag }}">{{ tag }}</a>
@@ -47,13 +47,13 @@ permalink: /fragments/
 </ul>
 
 <script>
-jQuery(function() {
+document.addEventListener('DOMContentLoaded', function() {
     var params = new URLSearchParams(window.location.search);
     var tag = params.get('tag');
     if (!tag) return;
-    $(".listing-item").each(function() {
-        if (($(this).attr('tags') || '').indexOf(tag) < 0) {
-            $(this).css('display', 'none');
+    document.querySelectorAll('.listing-item').forEach(function(el) {
+        if ((el.getAttribute('data-tags') || '').indexOf(tag) < 0) {
+            el.style.display = 'none';
         }
     });
 });

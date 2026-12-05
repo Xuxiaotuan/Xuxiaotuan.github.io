@@ -14,23 +14,23 @@ layout: default
         <div class="collection-info">
           {% if page.date %}
           <span class="meta-info" title="发布日期">
-            <span class="octicon octicon-calendar"></span> {{ page.date | date: "%Y/%m/%d" }}
+            {% include icon.html name="calendar" %} {{ page.date | date: "%Y/%m/%d" }}
           </span>
           {% endif %}
           {% if page.last_modified_at %}
           <span class="meta-info" title="最近更新">
-            <span class="octicon octicon-sync"></span> 更新于 {{ page.last_modified_at | date: "%Y/%m/%d" }}
+            {% include icon.html name="sync" %} 更新于 {{ page.last_modified_at | date: "%Y/%m/%d" }}
           </span>
           {% endif %}
           {% for cat in page.categories %}
           <span class="meta-info">
-            <span class="octicon octicon-file-directory"></span>
+            {% include icon.html name="folder" %}
             <a href="{{ '/categories/' | relative_url }}#{{ cat }}" title="{{ cat }}">{{ cat }}</a>
           </span>
           {% endfor %}
           {% if site.components.word_count.enabled %}
           <span class="meta-info">
-            <span class="octicon octicon-clock"></span>
+            {% include icon.html name="clock" %}
             约 {{ page.content | strip_html | strip_newlines | remove: " " | size | divided_by: 380 | plus: 1 }} 分钟阅读（{{ page.content | strip_html | strip_newlines | remove: " " | size }} 字）
           </span>
           {% endif %}

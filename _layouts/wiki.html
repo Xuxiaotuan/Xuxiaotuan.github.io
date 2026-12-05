@@ -14,13 +14,13 @@ layout: default
         <div class="collection-info">
           {% if page.url != '/wiki/' %}
           <span class="meta-info">
-            <span class="octicon octicon-file-directory"></span>
+            {% include icon.html name="folder" %}
             <a href="{{ '/wiki/' | relative_url }}" title="维基">维基</a>
           </span>
           {% endif %}
           {% if page.cate1 %}
           <span class="meta-info">
-            <span class="octicon octicon-file-directory"></span>
+            {% include icon.html name="folder" %}
             <a href="{{ '/wiki/' | relative_url }}#{{ page.cate1 | downcase | replace: ' ', '-' }}" title="{{ page.cate1 }}">{{ page.cate1 }}</a>
           </span>
           {% endif %}

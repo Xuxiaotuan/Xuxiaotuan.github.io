@@ -11,7 +11,7 @@ layout: default
         <div class="collection-info">
           {% for tag in page.tags %}
           <span class="meta-info">
-            <span class="octicon octicon-tag"></span>
+            {% include icon.html name="tag" %}
             <a href="{{ '/fragments/' | relative_url }}?tag={{ tag }}" title="{{ tag }}">{{ tag }}</a>
           </span>
           {% endfor %}

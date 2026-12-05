@@ -18,8 +18,8 @@
                     <a href="javascript:window.scrollTo({top:0,behavior:'smooth'})">TOP ↑</a>
                 </li>
             </ul>
-            <a href="https://github.com/{{ site.repository }}" target="_blank" rel="noopener" aria-label="GitHub Repository">
-                <span class="mega-octicon octicon-mark-github" title="GitHub"></span>
+            <a class="site-footer-github" href="https://github.com/{{ site.repository }}" target="_blank" rel="noopener" aria-label="GitHub Repository" title="GitHub">
+                {% include icon.html name="github" size="22" %}
             </a>
             <ul class="site-footer-links mobile-hidden">
                 {% for nav in site.navs %}
@@ -27,7 +27,7 @@
                     <a href="{{ nav.href | relative_url }}" title="{{ nav.label }}" target="{{ nav.target | default: '_self' }}">{{ nav.label }}</a>
                 </li>
                 {% endfor %}
-                <li><a href="{{ site.subscribe_rss | relative_url }}" title="RSS"><span class="octicon octicon-rss"></span></a></li>
+                <li><a href="{{ site.subscribe_rss | relative_url }}" title="RSS">{% include icon.html name="rss" %}</a></li>
             </ul>
 
           {% include visit-stat.html %}
@@ -36,7 +36,7 @@
     </footer>
 
     <div class="tools-wrapper">
-      <a class="gotop" href="#" title="回到顶部" aria-label="回到顶部"><span class="octicon octicon-arrow-up"></span></a>
+      <a class="gotop" href="#" title="回到顶部" aria-label="回到顶部">{% include icon.html name="arrow-up" %}</a>
     </div>
 
     <!-- Search Command Palette Modal -->
@@ -74,12 +74,13 @@
       const figures = codeNodes.map((codeEl, idx) => {
         const src = codeEl.textContent.trim();
         const pre = codeEl.parentNode;
+        const target = pre.closest('.code-block-wrap') || pre;
         const wrapper = document.createElement('div');
         wrapper.className = 'mermaid-figure';
         wrapper.setAttribute('data-mermaid-idx', String(idx));
         wrapper.setAttribute('data-mermaid-src', src);
         wrapper.setAttribute('title', '点击放大查看图表');
-        pre.parentNode.replaceChild(wrapper, pre);
+        target.parentNode.replaceChild(wrapper, target);
         return wrapper;
       });
 
@@ -154,18 +155,35 @@
     <script src="https://fastly.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
     {% endif %}
 
-    {% if page.sequence %}
+    {% if page.sequence and content contains 'language-sequence' %}
     <script src="{{ assets_base_url }}/assets/js/webfont.js"></script>
     <script src="{{ assets_base_url }}/assets/js/snap.svg-min.js"></script>
     <script src="https://fastly.jsdelivr.net/npm/underscore@1.13.1/underscore-umd-min.js"></script>
     <script src="{{ assets_base_url }}/assets/vendor/js-sequence-diagrams/dist/sequence-diagram-min.js"></script>
     <link rel="stylesheet" href="{{ assets_base_url }}/assets/vendor/js-sequence-diagrams/dist/sequence-diagram-min.css">
     <script>
-      $(".language-sequence").sequenceDiagram({theme: 'simple'});
+      document.addEventListener('DOMContentLoaded', function() {
+        document.querySelectorAll('.language-sequence').forEach(function(codeEl) {
+          var src = codeEl.textContent.trim();
+          if (!src || typeof Diagram === 'undefined') return;
+          var pre = codeEl.parentNode;
+          var target = pre.closest('.code-block-wrap') || pre;
+          var fig = document.createElement('div');
+          fig.className = 'sequence-figure';
+          fig.setAttribute('title', '点击放大查看时序图');
+          fig.innerHTML = '<span class="mermaid-zoom-hint">点击放大</span>';
+          target.parentNode.replaceChild(fig, target);
+          try {
+            Diagram.parse(src).drawSVG(fig, { theme: 'simple' });
+          } catch (e) {
+            fig.textContent = src;
+          }
+        });
+      });
     </script>
     {% endif %}
 
-    {% if page.flow %}
+    {% if page.flow and content contains 'language-flow' %}
     <script src="{{ assets_base_url }}/assets/js/raphael.min.js"></script>
     <script src="{{ assets_base_url }}/assets/vendor/flowchart.js/dist/flowchart.min.js"></script>
     <script src="{{ assets_base_url }}/assets/js/flow.js"></script>
@@ -175,19 +193,19 @@
     <script type="text/javascript" src="https://fastly.jsdelivr.net/gh/mathjax/MathJax@2.7.5/MathJax.js?config=TeX-AMS-MML_HTMLorMML"></script>
     {% endif %}
 
-    {% if page.mindmap %}
+    {% if page.mindmap and content contains 'language-mindmap' %}
     <link rel="stylesheet" href="https://fastly.jsdelivr.net/gh/mzlogin/kityminder-core@7aabc8d7fc115d31e6f1616fae8c4d8b8d167ee3/dist/kityminder.core.css">
     <script type="text/javascript" src="https://fastly.jsdelivr.net/gh/mzlogin/kity@592279cf2b095e940d6a457a1c6d2591eb9a9302/dist/kity.min.js"></script>
     <script type="text/javascript" src="https://fastly.jsdelivr.net/gh/mzlogin/kityminder-core@7aabc8d7fc115d31e6f1616fae8c4d8b8d167ee3/dist/kityminder.core.min.js"></script>
     <script>
-      $(document).ready(function(){
-        $('.language-mindmap').each(function(index, element) {
+      document.addEventListener('DOMContentLoaded', function() {
+        document.querySelectorAll('.language-mindmap').forEach(function(element, index) {
           var markdownText = element.textContent.trim();
           var parentNode = element.parentNode.parentNode;
           var nodeName = '.language-mindmap-' + index;
           var node = document.createElement("div");
           node.className = 'language-mindmap-' + index;
-          node.style.height = '' + $(element).height() + 'px';
+          node.style.height = (element.offsetHeight || 360) + 'px';
           parentNode.insertBefore(node, element.parentNode);
           var minder = new kityminder.Minder({ renderTo: nodeName });
           minder.importData('markdown', markdownText);

@@ -1,0 +1,39 @@
+{% if page.url == '/pekko-cdc-series/' %}
+<nav class="page-breadcrumb" aria-label="面包屑导航">
+  <a href="{{ '/' | relative_url }}">首页</a>
+  <span class="page-breadcrumb-sep">/</span>
+  <a href="{{ '/series/' | relative_url }}">系列专栏</a>
+  <span class="page-breadcrumb-sep">/</span>
+  <span class="page-breadcrumb-cur">Pekko CDC 系列导读</span>
+</nav>
+{% elsif page.url == '/pekko-cdc-series/verification/' %}
+<nav class="page-breadcrumb" aria-label="面包屑导航">
+  <a href="{{ '/' | relative_url }}">首页</a>
+  <span class="page-breadcrumb-sep">/</span>
+  <a href="{{ '/series/' | relative_url }}">系列专栏</a>
+  <span class="page-breadcrumb-sep">/</span>
+  <a href="{{ '/pekko-cdc-series/' | relative_url }}">Pekko CDC 系列</a>
+  <span class="page-breadcrumb-sep">/</span>
+  <span class="page-breadcrumb-cur">独立验证档案</span>
+</nav>
+{% elsif page.url contains '/pekko-cdc-series/' %}
+<nav class="page-breadcrumb" aria-label="面包屑导航">
+  <a href="{{ '/' | relative_url }}">首页</a>
+  <span class="page-breadcrumb-sep">/</span>
+  <a href="{{ '/series/' | relative_url }}">系列专栏</a>
+  <span class="page-breadcrumb-sep">/</span>
+  <a href="{{ '/pekko-cdc-series/' | relative_url }}">Pekko CDC 系列</a>
+  <span class="page-breadcrumb-sep">/</span>
+  <a href="{{ '/pekko-cdc-series/verification/' | relative_url }}">验证档案</a>
+  <span class="page-breadcrumb-sep">/</span>
+  <span class="page-breadcrumb-cur">{{ page.title | truncate: 28 }}</span>
+</nav>
+{% elsif page.url == '/flink-cdc-series/' %}
+<nav class="page-breadcrumb" aria-label="面包屑导航">
+  <a href="{{ '/' | relative_url }}">首页</a>
+  <span class="page-breadcrumb-sep">/</span>
+  <a href="{{ '/series/' | relative_url }}">系列专栏</a>
+  <span class="page-breadcrumb-sep">/</span>
+  <span class="page-breadcrumb-cur">Flink CDC 深入解析导读</span>
+</nav>
+{% endif %}

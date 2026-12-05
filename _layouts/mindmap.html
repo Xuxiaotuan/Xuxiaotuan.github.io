@@ -3,17 +3,8 @@ layout: default
 ---
 
 <style>
-.site-header {
-    margin-bottom: 0;
-}
-.site-footer {
-    margin-top: 0;
-    padding-top: 20px;
-    padding-bottom: 20px;
-}
-.site-footer .octicon-mark-github {
-    top: 18px;
-}
+.site-header { margin-bottom: 0; }
+.site-footer { margin-top: 0; padding-top: 20px; padding-bottom: 20px; }
 </style>
 
 <link rel="stylesheet" href="https://fastly.jsdelivr.net/gh/mzlogin/kityminder-core@7aabc8d7fc115d31e6f1616fae8c4d8b8d167ee3/dist/kityminder.core.css">
@@ -27,36 +18,30 @@ layout: default
 </article>
 
 <script>
-function getUrlParam(name) {
-    var reg = new RegExp("(^|&)" + name + "=([^&]*)(&|$)");
-    var r = window.location.search.substr(1).match(reg);
-    if (r != null) return r[2]; return null;
-}
-
 function renderMarkdownToMindMap(markdownText) {
-    var headerHeight = $('header.site-header')[0].offsetHeight;
-    var footerHeight = $('footer.container')[0].offsetHeight;
-    var mindmapHeight = $(window).height() - headerHeight - footerHeight;
-    $('#mindmap-container').height('' + mindmapHeight + "px");
+  var headerEl = document.querySelector('header.site-header');
+  var footerEl = document.querySelector('footer.container');
+  var headerHeight = headerEl ? headerEl.offsetHeight : 0;
+  var footerHeight = footerEl ? footerEl.offsetHeight : 0;
+  var mindmapHeight = Math.max(400, window.innerHeight - headerHeight - footerHeight);
+  var container = document.getElementById('mindmap-container');
+  if (!container) return;
+  container.style.height = mindmapHeight + 'px';
 
-    var minder = new kityminder.Minder({
-      renderTo: '#mindmap-container'
-    });
-    minder.importData('markdown', markdownText);
-    /* minder.disable(); */
-    minder.execCommand('hand');
+  var minder = new kityminder.Minder({ renderTo: '#mindmap-container' });
+  minder.importData('markdown', markdownText || '');
+  minder.execCommand('hand');
 }
 
-$(document).ready(function() {
+document.addEventListener('DOMContentLoaded', function() {
+  var nodes = document.querySelectorAll('.language-mindmap');
   var markdownText = '';
-  if ($('.language-mindmap').size() == 1) {
-    var node = $('.language-mindmap')[0];
-    var markdownText = node.textContent.trim();
+  if (nodes.length === 1) {
+    markdownText = nodes[0].textContent.trim();
   } else {
-    var markdownText = getUrlParam('data');
-    if (markdownText) {
-      markdownText = decodeURIComponent(markdownText);
-    }
+    var params = new URLSearchParams(window.location.search);
+    var raw = params.get('data');
+    if (raw) markdownText = raw;
   }
   renderMarkdownToMindMap(markdownText);
 });

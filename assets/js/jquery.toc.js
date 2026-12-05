@@ -1,48 +1,55 @@
-(function ($) {
-  $(function () {
-    var $article = $('.article-content');
-    var $tocContainer = $('.post-directory');
-    var $tocTitle = $('.post-directory-title');
-    var $tocModule = $('#post-directory-module');
+(function () {
+  document.addEventListener('DOMContentLoaded', function () {
+    var article = document.querySelector('.article-content');
+    var tocContainer = document.querySelector('.post-directory');
+    var tocTitle = document.querySelector('.post-directory-title');
+    var tocModule = document.getElementById('post-directory-module');
 
-    if (!$article.length || !$tocContainer.length || $article.attr('data-toc-disabled') === 'true') {
-      $tocTitle.hide();
-      $tocModule.hide();
+    function hideToc() {
+      if (tocTitle) tocTitle.style.display = 'none';
+      if (tocModule) tocModule.style.display = 'none';
+    }
+
+    if (!article || !tocContainer || article.getAttribute('data-toc-disabled') === 'true') {
+      hideToc();
       return;
     }
 
-    var filterHeaders = function (selector) {
-      return $article.find(selector).filter(function () {
-        return $(this).closest('blockquote, .article-copyright, .series-banner').length === 0;
+    function filterHeaders(selector) {
+      return Array.from(article.querySelectorAll(selector)).filter(function (el) {
+        return !el.closest('blockquote, .article-copyright, .series-banner');
       });
-    };
-
-    var $headers = filterHeaders('h2, h3');
-    if ($headers.length < 2) {
-      $headers = filterHeaders('h2, h3, h4');
     }
 
-    if ($headers.length < 2) {
-      $tocTitle.hide();
-      $tocModule.hide();
+    var headers = filterHeaders('h2, h3');
+    if (headers.length < 2) {
+      headers = filterHeaders('h2, h3, h4');
+    }
+
+    if (headers.length < 2) {
+      hideToc();
       return;
     }
 
     function escapeHtml(str) {
-      return String(str)
+      return String(str || '')
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;');
     }
 
-    var usedIds = {};
-    var items = [];
+    function cleanHeadingText(el) {
+      var clone = el.cloneNode(true);
+      clone.querySelectorAll('.heading-anchor').forEach(function (a) { a.remove(); });
+      return (clone.textContent || '').trim();
+    }
 
-    $headers.each(function (idx, el) {
+    var usedIds = {};
+    var items = headers.map(function (el, idx) {
       var id = el.id;
       if (!id) {
-        var raw = $(el).text().trim().toLowerCase()
+        var raw = cleanHeadingText(el).toLowerCase()
           .replace(/\s+/g, '-')
           .replace(/[^\w\u4e00-\u9fa5\-]/g, '');
         id = raw || ('section-' + (idx + 1));
@@ -55,14 +62,12 @@
       usedIds[id] = true;
       el.id = id;
 
-      var level = parseInt(el.tagName.replace('H', ''), 10) || 2;
-      var text = $(el).text().trim();
-      items.push({
+      return {
         id: id,
-        level: level,
-        text: text,
+        level: parseInt(el.tagName.replace('H', ''), 10) || 2,
+        text: cleanHeadingText(el),
         el: el
-      });
+      };
     });
 
     var minLevel = Math.min.apply(null, items.map(function (it) { return it.level; }));
@@ -87,14 +92,14 @@
     desktopHtml += '</ul>';
     mobileHtml += '</ul></details>';
 
-    $tocContainer.html(desktopHtml);
+    tocContainer.innerHTML = desktopHtml;
 
-    var $mobileSlot = $('#mobile-toc-slot');
-    if ($mobileSlot.length) {
-      $mobileSlot.html(mobileHtml);
+    var mobileSlot = document.getElementById('mobile-toc-slot');
+    if (mobileSlot) {
+      mobileSlot.innerHTML = mobileHtml;
     }
 
-    var $jumpers = $tocContainer.find('.jumper');
+    var jumpers = Array.from(tocContainer.querySelectorAll('.jumper'));
 
     function scrollToHeading(targetId) {
       var targetEl = document.getElementById(targetId);
@@ -104,18 +109,20 @@
       window.scrollTo({ top: top, behavior: 'smooth' });
     }
 
-    $tocContainer.on('click', '.jumper', function (e) {
+    tocContainer.addEventListener('click', function (e) {
+      var jumper = e.target.closest('.jumper');
+      if (!jumper) return;
       e.preventDefault();
-      var targetId = $(this).attr('data-target-id');
-      scrollToHeading(targetId);
+      scrollToHeading(jumper.getAttribute('data-target-id'));
     });
 
-    $(document).on('click', '.mobile-jumper', function (e) {
+    document.addEventListener('click', function (e) {
+      var mJumper = e.target.closest('.mobile-jumper');
+      if (!mJumper) return;
       e.preventDefault();
-      var targetId = $(this).attr('data-target-id');
-      var details = $(this).closest('details')[0];
+      var details = mJumper.closest('details');
       if (details) details.open = false;
-      scrollToHeading(targetId);
+      scrollToHeading(mJumper.getAttribute('data-target-id'));
     });
 
     var activeIdx = -1;
@@ -143,17 +150,21 @@
 
       if (currentIdx !== activeIdx) {
         activeIdx = currentIdx;
-        $jumpers.removeClass('on');
-        var $active = $jumpers.eq(activeIdx).addClass('on');
-        var activeNode = $active[0];
-        var containerNode = $tocContainer[0];
-        if (activeNode && containerNode && containerNode.scrollHeight > containerNode.clientHeight) {
+        jumpers.forEach(function (j, idx) {
+          if (idx === activeIdx) {
+            j.classList.add('on');
+          } else {
+            j.classList.remove('on');
+          }
+        });
+        var activeNode = jumpers[activeIdx];
+        if (activeNode && tocContainer.scrollHeight > tocContainer.clientHeight) {
           var itemTop = activeNode.offsetTop;
           var itemBottom = itemTop + activeNode.offsetHeight;
-          var viewTop = containerNode.scrollTop;
-          var viewBottom = viewTop + containerNode.clientHeight;
+          var viewTop = tocContainer.scrollTop;
+          var viewBottom = viewTop + tocContainer.clientHeight;
           if (itemTop < viewTop + 24 || itemBottom > viewBottom - 24) {
-            containerNode.scrollTop = Math.max(0, itemTop - containerNode.clientHeight / 2);
+            tocContainer.scrollTop = Math.max(0, itemTop - tocContainer.clientHeight / 2);
           }
         }
       }
@@ -170,4 +181,4 @@
     window.addEventListener('resize', requestTocTick, { passive: true });
     updateActiveToc();
   });
-})(jQuery);
+})();

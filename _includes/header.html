@@ -19,24 +19,13 @@
     {% if site.cdn.jsdelivr.enabled %}
     {% assign assets_base_url = "https://fastly.jsdelivr.net/gh/" | append: site.repository | append: '@' | append: site.github.build_revision %}
     {% endif %}
-    <link rel="stylesheet" href="{{ assets_base_url }}/assets/vendor/primer-css/css/primer.css">
-    <link rel="stylesheet" href="{{ assets_base_url }}/assets/css/components/collection.css">
-    <link rel="stylesheet" href="{{ assets_base_url }}/assets/css/components/repo-card.css">
-    <link rel="stylesheet" href="{{ assets_base_url }}/assets/css/sections/repo-list.css">
-    <link rel="stylesheet" href="{{ assets_base_url }}/assets/css/components/boxed-group.css">
-    <link rel="stylesheet" href="{{ assets_base_url }}/assets/css/globals/common.css">
-    <link rel="stylesheet" href="{{ assets_base_url }}/assets/css/globals/responsive.css">
-    <link rel="stylesheet" href="{{ assets_base_url }}/assets/css/posts/index.css">
-    <link rel="stylesheet" href="{{ assets_base_url }}/assets/vendor/octicons/octicons/octicons.css">
-    {% assign highlight_base_url = 'https://fastly.jsdelivr.net/gh/mzlogin/rouge-themes@a30a55be87b5211aed55cec58f93564d8e7ddad6/dist' %}
-    <link rel="stylesheet" href="{{ highlight_base_url }}/{{ site.highlight_theme }}.css">
+    <link rel="stylesheet" href="{{ assets_base_url }}/assets/css/globals/theme.css">
     {% if site.components.share.enabled %}
     <link rel="stylesheet" href="{{ assets_base_url }}/assets/vendor/share.js/dist/css/share.min.css">
     {% endif %}
     {% for css in page.css %}
     <link rel="stylesheet" href="{{ assets_base_url }}/assets/css/{{ css }}">
     {% endfor %}
-    <link rel="stylesheet" href="{{ assets_base_url }}/assets/css/globals/theme.css">
 
     {% if site.ios_app_name %}
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -53,7 +42,7 @@
       {% assign keywords = site.keywords %}
       {% endif %}
     <meta name="keywords" content="{{ keywords | strip_html | strip_newlines }}">
-    <meta property="og:keywords" content="{{ keywords | strip_html | strip_newlines }}">
+    <meta name="og:keywords" content="{{ keywords | strip_html | strip_newlines }}">
       {% if page.description %}
     <meta name="description" content="{{ page.description | strip_html | strip_newlines }}">
     <meta property="og:description" content="{{ page.description | strip_html | strip_newlines }}">
@@ -81,13 +70,15 @@
     <meta property="article:published_time" content="{{ page.date | date: '%Y-%m-%d' }}">
     {% endif %}
 
-    <script src="{{ assets_base_url }}/assets/vendor/jquery/dist/jquery.min.js"></script>
     <script>
       window.XXT_CONFIG = {
         searchJsonUrl: "{{ '/assets/search_data.json' | relative_url }}"
       };
     </script>
-    <script src="{{ assets_base_url }}/assets/js/main.js"></script>
+    {% if page.flow or page.mindmap %}
+    <script src="{{ assets_base_url }}/assets/vendor/jquery/dist/jquery.min.js"></script>
+    {% endif %}
+    <script defer src="{{ assets_base_url }}/assets/js/main.js"></script>
 
     {% if site.google.analytics_id %}
     <script async src="https://www.googletagmanager.com/gtag/js?id={{ site.google.analytics_id }}"></script>
@@ -109,16 +100,16 @@
                 </h1>
                 <div class="site-header-actions-bar">
                     <button type="button" class="header-util-btn js-open-search" aria-label="站内搜索 (⌘K)" title="搜索文章与专栏 (⌘K 或 /)">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                        <svg class="ui-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
                         <span class="header-util-label">搜索</span>
                         <kbd class="header-kbd mobile-hidden">⌘K</kbd>
                     </button>
                     <button type="button" class="header-util-btn header-icon-btn js-theme-toggle" aria-label="切换明暗主题" title="切换明暗阅读模式">
-                        <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
-                        <svg class="icon-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+                        <svg class="ui-icon icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
+                        <svg class="ui-icon icon-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
                     </button>
-                    <a class="header-util-btn header-icon-btn mobile-hidden" href="{{ site.subscribe_rss | relative_url }}" title="RSS 订阅" aria-label="RSS 订阅">
-                        <span class="octicon octicon-rss"></span>
+                    <a class="header-util-btn header-icon-btn rss-btn mobile-hidden" href="{{ site.subscribe_rss | relative_url }}" title="RSS 订阅" aria-label="RSS 订阅">
+                        {% include icon.html name="rss" %}
                     </a>
                     <button class="collapsed mobile-menu-btn mobile-visible" type="button" aria-expanded="false" aria-label="展开导航菜单" onclick="toggleMenu(this);">
                         <span class="icon-bar"></span>

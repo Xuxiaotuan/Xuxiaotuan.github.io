@@ -15,13 +15,13 @@
             </div>
             <div class="card-text">
                 <span class="meta-info" title="{{ repo.stargazers_count }} stars">
-                    <span class="octicon octicon-star"></span> {{ repo.stargazers_count }}
+                    {% include icon.html name="star" %} {{ repo.stargazers_count }}
                 </span>
                 <span class="meta-info" title="{{ repo.forks_count }} forks">
-                    <span class="octicon octicon-git-branch"></span> {{ repo.forks_count }}
+                    {% include icon.html name="branch" %} {{ repo.forks_count }}
                 </span>
                 <span class="meta-info" title="最近更新：{{ repo.updated_at }}">
-                    <span class="octicon octicon-clock"></span>
+                    {% include icon.html name="clock" %}
                     <time datetime="{{ repo.updated_at }}">{{ repo.updated_at | date: '%Y-%m-%d' }}</time>
                 </span>
             </div>

@@ -7,6 +7,7 @@ layout: default
       <div class="columns">
         <div class="column three-fourths">
           <div class="collection-title">
+            {% include page-breadcrumb.html %}
             <h1 class="collection-header">{{ page.title }}</h1>
             {% if page.subtitle %}
             <p class="page-lead-desc">{{ page.subtitle }}</p>
@@ -16,7 +17,7 @@ layout: default
             {% if page.last_modified_at %}
             <div class="collection-info">
               <span class="meta-info">
-                <span class="octicon octicon-sync"></span> 更新于 {{ page.last_modified_at | date: "%Y/%m/%d" }}
+                {% include icon.html name="sync" %} 更新于 {{ page.last_modified_at | date: "%Y/%m/%d" }}
               </span>
             </div>
             {% endif %}
@@ -30,6 +31,11 @@ layout: default
     <div class="columns">
         <div class="column three-fourths">
             <article class="article-content markdown-body" {% if page.toc == false %}data-toc-disabled="true"{% endif %}>
+                {% if page.url contains '/pekko-cdc-series/' and page.url != '/pekko-cdc-series/' and page.url != '/pekko-cdc-series/verification/' %}
+                <div class="archive-context-note">
+                  <strong>阶段实验归档</strong>：本页保留对应源码快照下的原始实验记录与边界说明。最新主线机制与跨运行时对照请见 <a href="{{ '/pekko-cdc-series/' | relative_url }}">Pekko CDC 系列导读</a> 与 <a href="{{ '/pekko-cdc-series/verification/' | relative_url }}">独立验证档案</a>。
+                </div>
+                {% endif %}
                 {% if page.toc != false %}
                 <div id="mobile-toc-slot"></div>
                 {% endif %}
