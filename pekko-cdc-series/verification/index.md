@@ -1,95 +1,62 @@
 ---
 layout: page
-title: "Pekko CDC 系列：验证档案"
-description: "源码版本、真实实验、失败证据和未验证边界的独立索引。"
+title: "Pekko CDC 系列：独立验证档案"
+description: "源码基线 ed8a9ae、双域 19,996 表同切点对账、本地 30 轮等资源 Flink CDC 3.6 对撞压测、千表冷唤醒十轮消融与真实缺陷修复档案索引。"
 permalink: /pekko-cdc-series/verification/
-last_modified_at: 2026-12-10
+last_modified_at: 2026-12-14
+math: true
 ---
 
-这页保存系列文章引用的版本、实验和边界。文章正文负责解释机制，这页负责回答“在哪个版本、什么环境、跑了什么、结果是什么”。
+这页保存本系列五篇内核剖析长文引用的全部源码基线、实测环境口径、真实生产缺陷修复档案与未超越边界。正文负责拆解机制与代码，这页负责回答**“在哪个提交、什么资源约束下、跑了多少轮、验证了什么、还有哪些物理取舍”**。
 
-## 正文源码与归档版本
+## 1 当前源码基线与运行环境
 
-五篇正文的 Pekko 源码基线固定为 [`16701a4`](https://github.com/Xuxiaotuan/pekko-reference/tree/16701a4700566e7f807eb8b8d83b2dfb1a0e3f60)。Flink MySQL Source 对照固定为 [Flink CDC 3.6.0](https://github.com/apache/flink-cdc/tree/release-3.6.0)，实机对照以记录里的 Flink 1.20.0、MySQL CDC Connector 3.6.0、Pekko 镜像和对应配置为准。本次文章更新复核代码与归档材料，实验日期沿用原记录。
+- **固定源码基线**：[`Xuxiaotuan/pekko-reference @ ed8a9ae`](https://github.com/Xuxiaotuan/pekko-reference/tree/ed8a9ae)（`common` 145 + `capture` 150 + `worker` 217 = **512 条自动化测试通过，0 失败，0 警告**）。
+- **线上 K8s 验证集群**：`bigdata-lab` 双物理节点（`xjw` + `xxt`），生产运行 `2 × pekko-cdc-capture`（一主一备本地租约竞选）+ `2 × pekko-cdc-worker`（零 HTTP / 零 Debezium），当前生产域运行镜像对齐 `ed8a9ae`，稳态承载 **`9,997 STREAMING` 任务**。
+- **Flink CDC 对照基线**：Apache Flink 1.20 + Flink CDC `release-3.6.0`（`flink-connector-mysql-cdc`），开启 `execution.failover-strategy: region`。
 
-[上一版源码 `3c5e9b2`](https://github.com/Xuxiaotuan/pekko-reference/tree/3c5e9b2) · [上一版架构图](/assets/pekko-cdc-series/v5/arch-overview.svg) · [上一版集群控制台截图](/assets/pekko-cdc-series/v5/ui-cluster-topology.png) · [上一版五篇正文](https://github.com/Xuxiaotuan/Xuxiaotuan.github.io/tree/177b374/_posts/pekko) · [上一版实验脚本](https://github.com/Xuxiaotuan/pekko-reference/tree/3c5e9b2/support/benchmark)
+---
 
-早期恢复证据从当时的 Git 树读取。`14476fe` 固定旧归档文件路径，各报告内部保留真实运行时使用的版本和失败记录。
+## 2 核心实测矩阵与边界总账（截至 2026-12-14）
 
-## 贯穿案例
-
-```text
-已有 orders_01 到 orders_05 持续同步
-10:00 新增 orders_06
-10:03 建立 LOW 和快照读视图
-10:05 初始化期间发生 UPDATE / DELETE
-10:08 写 HIGH
-10:10 回填 (LOW, HIGH]
-10:11 追到 F
-10:12 目标提交附近发生重启
-```
-
-## 证据等级
-
-| 标记 | 含义 |
-|---|---|
-| 源码行为 | 当前代码路径能够直接读到的行为 |
-| 真实实验 | 真实 MySQL、Journal、Sink 或独立 JVM 的运行结果 |
-| 保存材料 | 历史版本下已经归档的日志、快照或逐字段对账 |
-| 设计边界 | 文章解释的协议或模型，尚未被完整运行证明 |
-
-## 主要实验材料
-
-### 共享 Reader 与动态表
-
-- [动态订阅与共享捕获阶段一](https://github.com/Xuxiaotuan/pekko-reference/blob/14476fe/support/docs/experiments/2026-10-28-ab-matrix/README.md)
-- [共享 Reader 多表 Graph](https://github.com/Xuxiaotuan/pekko-reference/blob/a7c48a7/docs/experiments/2026-11-20-table-graph-multi/README.md)
-- [Graph 取消验证](https://github.com/Xuxiaotuan/pekko-reference/blob/299c954/docs/experiments/2026-11-20-table-graph-cancel/README.md)
-
-### LOW/HIGH/F 与恢复
-
-- [初始化与重启故障矩阵](https://github.com/Xuxiaotuan/pekko-reference/blob/14476fe/support/docs/experiments/2026-10-25-bootstrap/README.md)
-- [跨 Chunk 与跨重启材料](https://github.com/Xuxiaotuan/pekko-reference/blob/14476fe/support/docs/experiments/2026-11-22-cross-chunk-restart/README.md)
-- [Graph Journal 重启恢复](https://github.com/Xuxiaotuan/pekko-reference/blob/56b1daf/docs/experiments/2026-11-20-table-graph-restart/README.md)
-- [跨重启游标反例](https://github.com/Xuxiaotuan/pekko-reference/blob/14476fe/support/docs/experiments/2026-10-29-proof-cursor-snapshot/README.md)
-
-### T/J/D、owner 和 ACK proof
-
-- [Reader 身份与 ACK 矩阵](https://github.com/Xuxiaotuan/pekko-reference/blob/14476fe/support/docs/experiments/2026-10-28-ab-matrix/README.md)
-- [Checkpoint 恢复报告](https://github.com/Xuxiaotuan/pekko-reference/blob/228dba6/docs/experiments/2026-11-19-checkpoint-recovery/README.md)
-- [C1 提交结果未知恢复材料](https://github.com/Xuxiaotuan/pekko-reference/blob/14476fe/support/docs/experiments/2026-11-22-graph-fence-v2/k8s-v2-reader-20261122/README.md)
-
-### L floor 与 GC
-
-- [RG02/LG 历史故障矩阵](https://github.com/Xuxiaotuan/pekko-reference/tree/14476fe/support/docs/experiments/2026-11-23-rg02-lg-current)
-- [L floor 后续复跑](https://github.com/Xuxiaotuan/pekko-reference/blob/14476fe/support/docs/experiments/2026-11-22-graph-fence-v2/l-floor-followup-20261122/README.md)
-- [运行时 GC acceptance](https://github.com/Xuxiaotuan/pekko-reference/blob/472e809a2393769d468d1e385bf1373a1f453ec3/docs/experiments/2026-11-12-runtime-gc/cluster-live-20261113/final/README.md)
-
-## 当前源码与实验覆盖
-
-| 机制 | 当前证据 | 适用范围 |
+| 验证模块 | 实测口径与数据结果 | 物理边界与限定条件 |
 |---|---|---|
-| 原地加入有存量的表 | 5 张旧表与 1 张新表的加表对照 | 旧表行数合计按 2 秒采样。Flink 臂采用取消重提，Savepoint 恢复耗时待做同口径测量 |
-| LOW/HIGH 与 F | 窗口回填、并行基线和有限回放的源码及历史 MySQL 故障实验 | 跨连接续扫、主键迁移与受控目标需要各自满足回填和重扫条件 |
-| T/J/D 与提交未知 | 真实 MySQL、Journal 和 Sink 的历史 C1、Checkpoint 和拆批反例 | 当前 MySQL Sink 可选分桶路径存在账本先提交的源码窗口，本轮无故障注入结果 |
-| L floor 与 GC | 旧版故障矩阵及当前上界、ACK checkpoint、控制帧归档源码 | 受保护恢复范围依赖日志与目标账本保留 |
-| 表级 Schema 故障 | 同台毒丸 DDL 对照 | Pekko 单表暂停。Flink SQL 独立 pipeline 在 region 策略下保留健康表写入 |
-| Capture 接管 | 本地候选的强杀记录及 Flink TaskManager 对照 | 租约取得、Reader 接管和目标标记行可见分别计时 |
-| 容量与资源 | 70 万任务元数据分页、1 万物理表批量登记与小规模活跃同步 | 大批活跃表排空、长时间复制与总资源成本仍需独立度量 |
+| **`LocalCaptureDomains` 双副本租约接管 + 单源 1 条 Binlog** | K8s 实测：租约竞选夺主 **`514 ms`（优雅）/ `245 ~ 466 ms`（`SIGKILL`）**；嵌入式 Debezium 启动 `1.5 ~ 2.1 s`；删除主 Pod 后 400ms 写入业务行到达目标表的**用户可见 RTO 中位 `5,308 ms`**（同口径 Flink TM 强杀恢复为 `3,997 ms`），全程零丢数 | 租约 TTL（`2 s` / 心跳 `500 ms`）为权威判据（MySQL 会为静默死去的客户端保留 `GET_LOCK`）；单源坚持只开 1 条物理 Binlog 连接，故不隐藏 Debezium 冷启动建连的 `~1.8 s` |
+| **本地严格等总资源单表突发 vs Flink CDC 3.6（30 次交替运行）** | 引擎侧均锁死 3 容器、每容器 `1,536 MiB` 内存，每次校验源目 `25,001` 行 SHA-256 100% 一致：<br/>• **单核 `3 × 1 CPU`**：Pekko 从基线 `1,113.44` 经四波优化升至 **`2,725.55 rows/s`**（`+144.8%`，P95 `6,350 ms`）vs Flink `p=1` `10,417.77 rows/s`（`3.82×`）<br/>• **双核 `3 × 2 CPU`**：Pekko 升至 **`4,068.55 rows/s`**（峰值 **`4,362.08`**，P95 **`3,371 ms`**，内存 `1,559 MiB`）vs Flink `p=2` `11,670.82 rows/s`（内存 `1,712 MiB`），差距收敛至 **中位 `2.87×` / 配对最低 `2.60×`** | 剩余 `2.60× ~ 2.87×` 为状态库 `pekko_capture_log`（`L`）持久化事务与目标端 `pekko_sync_cdc_group_ledger`（`T`）同事务收据的固有物理 I/O 成本 |
+| **双域万表冷启动、恢复与 `LiveXorHashVerifier` 同切点对账** | • 独立空域 **`10,000 / 10,000` 表**（`9,992` 空表走 `F=B` 直切 + `8` 非空表）100% 进入 `STREAMING` 并通过同切点 128 位 XOR-Hash 对账（`0` 差异）<br/>• 原生产域 **`1,336` 张历史暂停表**经新世代接管全部恢复至 `STREAMING`（排除 4 张保留毒丸/无主键混沌表），全域 **`9,996 / 9,996` 张独立源表**同切点对账 `0` 差异；`10,000` 行目录分页 API 响应 **`4.2 ms`** | 同切点对账在绑定源目 MVCC 读视图的几十毫秒握手窗内对单表加 `FOR SHARE` 锁（硬看门狗上限 `5 s`，`innodb_lock_wait_timeout = 2 s`），全表行扫描在物理释放锁之后执行 |
+| **千表并发冷唤醒与常驻扇出（十轮消融）** | `10,000` 表域单 Worker Pod + `2C/2G state-mysql`：落地 `createStreamingAsync` + `initialPushed` 预置后，`0 -> 1,000` 与 `1,000 -> 2,000` 冷唤醒均达成 **`direct_push = 1,000 / log_poll = 0`**（读耗时从 `34.39 ms` 降至 `0.70 ms`），冷唤醒中位 **`21.72 ~ 23.27 s`**（`-39%`）；已驻留 `2,000` 表千表写入 P50 **`8.82 s`** / P95 **`16.37 s`** | 不提供跨多张业务表的瞬时原子事务读视图（保证单表内按主键强因果有序与跨表最终一致） |
+| **在线动态加表与毒丸 `DROP COLUMN` 隔离** | • 5 表持续写入期接入第 6 张表：Pekko 新表首行 **`4.98 s`** 且**原有 5 表停写 `0.0 s`**；Flink 取消+重提 6 表作业首行 `16.85 s`、原有表停写中位 **`14.2 s`**<br/>• 毒丸删列：Pekko 故障表确定性冻结于 `PAUSED`；Flink `region` 策略下健康表数据流同样继续推进，但作业状态在 `RUNNING ↔ RESTARTING` 间持续翻转 | 不内置跨流 SQL Join 或窗口聚合算子 |
+| **`RANGE (seq)` $O(1)$ 分区淘汰与目标账本双条件裁剪** | • `CaptureLogPartitionManager` 空尾预分裂 + `pekko_capture_log_pinned` 零堆控制帧救援 + `DROP PARTITION` + `isOrphanedLeftover` 孤儿消费者剥离<br/>• `GroupLedgerStore` `TTL + scope_floor` 双条件裁剪在 MySQL 8.0.36 完成 **65 分钟（770 轮）浸泡 `0` 异常**，线上 `target-mysql` `13,732` 条存量收据无损纳管 | 单表积压超 `per-table-max-log-bytes`（默认 `128 MiB`）时自动熔断置为 `PAUSED` 以保护共享状态库空间 |
 
-## 12 月集群测量
+---
 
-- [新增有存量的表与旧表可见性](https://github.com/Xuxiaotuan/pekko-reference/blob/16701a4700566e7f807eb8b8d83b2dfb1a0e3f60/docs/zh/research/2026-12-10-p9-dynamic-add.md)
-- [快照并行度与重复采样](https://github.com/Xuxiaotuan/pekko-reference/blob/16701a4700566e7f807eb8b8d83b2dfb1a0e3f60/docs/zh/research/2026-12-10-p10g-parallelism-and-claim-adoption.md)
-- [毒丸 DDL、强杀接管与四表快照](https://github.com/Xuxiaotuan/pekko-reference/blob/16701a4700566e7f807eb8b8d83b2dfb1a0e3f60/docs/zh/research/2026-12-09-p9-coverage-measurements.md)
-- [吞吐与内存对照日志索引](https://github.com/Xuxiaotuan/pekko-reference/blob/16701a4700566e7f807eb8b8d83b2dfb1a0e3f60/docs/zh/research/2026-12-09-pekko-vs-flink-cdc-live-benchmark.md)
-- [万表受理超时和排队证据](https://github.com/Xuxiaotuan/pekko-reference/blob/16701a4700566e7f807eb8b8d83b2dfb1a0e3f60/docs/zh/research/2026-12-10-cold10k-control-plane.md)
-- [共享日志、目标账本与 Journal 写入归因](https://github.com/Xuxiaotuan/pekko-reference/blob/16701a4700566e7f807eb8b8d83b2dfb1a0e3f60/docs/zh/research/2026-12-10-p2-write-attribution.md)
+## 3 研究报告与生产缺陷复盘档案索引（`docs/zh/research/`）
 
-## 文章入口
+本系列坚持保留所有真实踩坑过程、阴性实验结果与证伪记录：
 
-- [Pekko CDC 内核剖析（一）：共享 Binlog 怎样支撑多表常驻](/2026/10/18/pekko-cdc-1-resident-tasks/)
-- [Pekko CDC 内核剖析（二）：一条主键 UPDATE 怎样跨回调确认](/2026/10/18/pekko-cdc-2-recovery-contract/)
-- [Pekko CDC 内核剖析（三）：目标提交后崩溃，怎样恢复消费进度](/2026/10/18/pekko-cdc-3-mysql-journal-experiment/)
-- [Pekko CDC 内核剖析（四）：从 LOW/HIGH 到 F，一张新表怎样转入实时](/2026/10/18/pekko-cdc-4-protocol-design/)
-- [Pekko CDC 内核剖析（五）：同一张新表，对照 Flink CDC 与 Pekko CDC](/2026/10/18/pekko-cdc-5-flink-comparison/)
+### 架构论文与实机基准总账
+- [分片 Actor 表级状态机 CDC 架构论文重写定稿（含 `ed8a9ae` 全量数据）](https://github.com/Xuxiaotuan/pekko-reference/blob/ed8a9ae/docs/zh/research/2026-12-06-pekko-cdc-sharded-actor-cdc-paper-rewrite.md)
+- [Pekko CDC vs Flink CDC 3.6 K8s 同口径实机对撞基准总账](https://github.com/Xuxiaotuan/pekko-reference/blob/ed8a9ae/docs/zh/research/2026-12-09-pekko-vs-flink-cdc-live-benchmark.md)
+- [Flink 并行度 `p=1/2/4` 扫描与声明采信口径校准](https://github.com/Xuxiaotuan/pekko-reference/blob/ed8a9ae/docs/zh/research/2026-12-10-p10g-parallelism-and-claim-adoption.md)
+- [在线动态加表双引擎停写窗口测量](https://github.com/Xuxiaotuan/pekko-reference/blob/ed8a9ae/docs/zh/research/2026-12-10-p9-dynamic-add.md)
+- [毒丸 DDL 隔离 3 轮重复验证与 `region` failover 对照](https://github.com/Xuxiaotuan/pekko-reference/blob/ed8a9ae/docs/zh/research/2026-12-10-p9-poison-3reps.md)
+- [12.8 万行快照初始化全链路延迟分解](https://github.com/Xuxiaotuan/pekko-reference/blob/ed8a9ae/docs/zh/research/2026-12-10-snapshot-latency-decomposition.md)
+
+### 万表规模化与真实缺陷攻克实录
+- [万表目录控制面 $O(A(t))$ 实机测量](https://github.com/Xuxiaotuan/pekko-reference/blob/ed8a9ae/docs/zh/research/2026-12-10-cold10k-control-plane.md)
+- [`SUBSCRIBE_BATCH` / `F_BATCH` 批量控制标记设计与实现](https://github.com/Xuxiaotuan/pekko-reference/blob/ed8a9ae/docs/zh/research/2026-12-11-batch-marker-design.md)
+- [千表唤醒突发下的状态库连接池风暴诊断](https://github.com/Xuxiaotuan/pekko-reference/blob/ed8a9ae/docs/zh/research/2026-12-11-wake-burst-state-pool.md)
+- [缺陷实录：Worker 滚动重启引发的非对称服务发现集群分裂孤岛（`3,980` 次 `No coordinator found`）](https://github.com/Xuxiaotuan/pekko-reference/blob/ed8a9ae/docs/zh/research/2026-12-10-defect-cluster-split-island.md)
+- [缺陷实录：并行分桶落库跨连接拆事务导致的账本超前与删除哈希不对称](https://github.com/Xuxiaotuan/pekko-reference/blob/ed8a9ae/docs/zh/research/2026-12-10-defect-parallel-apply-correctness.md)
+- [缺陷实录：`ReconcileGate` 轮转排序饥饿与 `15.9×` 单 tick 提速](https://github.com/Xuxiaotuan/pekko-reference/blob/ed8a9ae/docs/zh/research/2026-12-10-defect-reconcile-ordering-starvation.md)
+- [缺陷实录：恢复预算耗尽覆盖真实底层失败根因](https://github.com/Xuxiaotuan/pekko-reference/blob/ed8a9ae/docs/zh/research/2026-12-10-defect-recovery-cause-overwritten.md)
+
+---
+
+## 4 五篇正文快速入口
+
+- [一：从连接绑定到分片解耦——多表常驻 CDC 的执行模型与资源边界](/2026/10/18/pekko-cdc-1-resident-tasks/)
+- [二：一条行变更的内核生命周期——事件组组装、双路队列与目标账本](/2026/10/18/pekko-cdc-2-recovery-contract/)
+- [三：跨存储域崩溃恢复与日志 Purge——D / L / J / T 对齐、同切点对账与 O(1) 分区回收](/2026/10/18/pekko-cdc-3-mysql-journal-experiment/)
+- [四：无锁全量转流与多版本 Schema——从一致性快照切分到在线加列](/2026/10/18/pekko-cdc-4-protocol-design/)
+- [五：路线裁决与实测对照——表级 Actor 状态机与 Flink CDC 全局 Barrier 算子图](/2026/10/18/pekko-cdc-5-flink-comparison/)
