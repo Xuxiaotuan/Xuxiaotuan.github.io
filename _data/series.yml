@@ -183,7 +183,7 @@
   badge: "8 篇原理精讲"
   baseline: "Apache Pekko 1.1.x · Scala / JVM"
   source_label: "文档源码"
-  source_url: "https://github.com/Xuxiaotuan/pekko-reference/blob/a6888c8/docs/zh/pekko-internals/README.md"
+  source_url: "https://github.com/Xuxiaotuan/pekko-reference/blob/00f3a46/docs/zh/pekko-internals/README.md"
   featured: false
   overview_url: "/pekko-internals-series/"
   summary: "系统拆解 Apache Pekko 1.1 核心原理与底层协议：Actor 哲学、Typed 运行时与监管树、七大交互模式、Artery 零拷贝序列化、Cluster Gossip/SBR、Sharding/CRDT 与 Streams 调优。"
@@ -250,7 +250,7 @@
   badge: "6 篇语言精讲"
   baseline: "Scala 2.13 vs Scala 3 (Dotty / TASTy)"
   source_label: "文档源码"
-  source_url: "https://github.com/Xuxiaotuan/pekko-reference/blob/a6888c8/docs/zh/scala-guide/README.md"
+  source_url: "https://github.com/Xuxiaotuan/pekko-reference/blob/00f3a46/docs/zh/scala-guide/README.md"
   featured: false
   overview_url: "/scala-series/"
   summary: "逐项并排对照 Scala 2.13 与 Scala 3 底层变革：DOT/TASTy、enum/Union/Opaque Type、函数式集合与上下文函数、型变与 Match Types、given/using/derives 及 Quoted 宏迁移。"
