@@ -1,6 +1,6 @@
 ---
 layout: page
-title: "Scala 2.13 与 Scala 3 深度精讲（六篇全集）"
+title: "Scala 2.13 与 Scala 3 深入解析（六篇全集）"
 description: "系统讲解 Scala 核心语言范式与 Scala 2.13 vs Scala 3 底层演进对照：OOP+FP 哲学、DOT/TASTy、ADT 与 enum/Union/Opaque、函数式与集合内核、型变与 Match Types、implicit 到 given/using/extension/derives、Future/Quoted 宏与生产迁移。"
 permalink: /scala-series/
 last_modified_at: 2026-12-15
@@ -45,10 +45,10 @@ flowchart LR
 
 ## 与站内 Apache Pekko 专栏的完整学习路径
 
-这套 **6 篇 Scala 2/3 精讲** 与站内三套 Apache Pekko 专栏共同构成 **24 篇 JVM 并发与分布式数据系统知识体系**：
+这套 **6 篇 Scala 2/3 深入解析** 与站内三套 Apache Pekko 专栏共同构成 **24 篇 JVM 并发与分布式数据系统知识体系**：
 
-1. **语言地基**：先通读本专栏 **6 篇 Scala 2.13 vs Scala 3 精讲**，打通 ADT、不可变集合、型变、上下文抽象（`implicit` / `given`）与并发底层；
-2. **分布式框架原理**：进入[《Apache Pekko 原理与架构精讲（8 篇）》](/pekko-internals-series/)，建立 Actor、Artery、Cluster/SBR、Sharding/CRDT、Persistence 与 Streams 完整心智模型；
+1. **语言地基**：先通读本专栏 **6 篇 Scala 2.13 vs Scala 3 深入解析**，打通 ADT、不可变集合、型变、上下文抽象（`implicit` / `given`）与并发底层；
+2. **分布式框架原理**：进入[《Apache Pekko 原理与架构（8 篇）》](/pekko-internals-series/)，建立 Actor、Artery、Cluster/SBR、Sharding/CRDT、Persistence 与 Streams 完整心智模型；
 3. **生产源码实战**：跟着[《用生产级 CDC 项目学透 Apache Pekko（5 篇实战教材）》](/pekko-practice-series/) 逐章对照 `pekko-reference` 源码与单测跑通真实工程；
 4. **存储引擎与压测对决**：精读[《Pekko CDC 内核剖析（5 篇）》](/pekko-cdc-series/)，看 Pekko-Native CDC v2 如何在万表复制与 Flink CDC 深度对撞中演进。
 

@@ -1,11 +1,11 @@
 ---
 layout: post
-title: "Apache Pekko 原理与架构精讲（一）：Actor 模型与响应式哲学——为什么高并发系统需要 Apache Pekko？"
+title: "Apache Pekko 原理与架构（一）：Actor 模型与响应式哲学——为什么高并发系统需要 Apache Pekko？"
 description: "从 Hewitt Actor 公理出发，深度对比共享内存锁/Java 虚拟线程、Go CSP 与 Actor 模型，厘清位置透明性、Let It Crash 容错哲学与 Apache Pekko 1.1 生态定位。"
 permalink: "/2026/12/15/pekko-internals-1-actor-model/"
 keywords: Apache Pekko, Actor Model, Reactive, Akka, Virtual Threads, CSP, Location Transparency
 categories: [Pekko]
-tags: [Pekko, 原理精讲, 分布式系统, Actor]
+tags: [Pekko, 核心原理, 分布式系统, Actor]
 mermaid: true
 math: true
 last_modified_at: 2026-12-15

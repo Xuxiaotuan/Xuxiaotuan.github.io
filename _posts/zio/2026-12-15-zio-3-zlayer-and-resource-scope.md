@@ -1,6 +1,6 @@
 ---
 layout: post
-title: "ZIO 2 精讲（三）：ZLayer 编译期依赖图与 Scope 确定性资源管理——告别运行时 DI 与连接泄漏"
+title: "ZIO 2 深入解析（三）：ZLayer 编译期依赖图与 Scope 确定性资源管理——告别运行时 DI 与连接泄漏"
 description: "对比 Spring/Guice 运行时反射 DI 痛点与 ZIO 2 ZLayer 编译期宏连线机制，深入讲解 DAG 并行初始化与 memoize/fresh 语义、ZIO.acquireRelease 与 Scope 的 LIFO 确定性资源释放，附完整 Scala 3 微服务装配实战。"
 permalink: "/2026/12/15/zio-3-zlayer-and-resource-scope/"
 keywords: ZIO 2, ZLayer, Scope, Dependency Injection, acquireRelease, Scala 3, Resource Safety

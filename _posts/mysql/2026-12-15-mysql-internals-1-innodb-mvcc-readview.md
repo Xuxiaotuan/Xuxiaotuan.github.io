@@ -1,6 +1,6 @@
 ---
 layout: post
-title: "MySQL 复制内核精讲（一）：InnoDB MVCC、Undo 版本链与 Repeatable Read 一致性快照真相"
+title: "MySQL 复制内核（一）：InnoDB MVCC、Undo 版本链与 Repeatable Read 一致性快照真相"
 description: "深入 InnoDB B+Tree 聚簇索引隐藏列、Undo Log 多版本链与 Purge 机制，逐行拆解 ReadView 四元组可见性判定算法，厘清 RC 与 RR 本质差异及 CDC 无锁全量快照绑定 Binlog 位点的底层时序。"
 permalink: "/2026/12/15/mysql-internals-1-innodb-mvcc-readview/"
 keywords: MySQL, InnoDB, MVCC, ReadView, Undo Log, Repeatable Read, CDC, Consistent Snapshot

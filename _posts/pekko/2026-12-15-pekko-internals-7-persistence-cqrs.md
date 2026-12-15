@@ -1,11 +1,11 @@
 ---
 layout: post
-title: "Apache Pekko 原理与架构精讲（七）：Pekko Persistence 与 CQRS——Event Sourcing、Durable State 与 Projection"
+title: "Apache Pekko 原理与架构（七）：Pekko Persistence 与 CQRS——Event Sourcing、Durable State 与 Projection"
 description: "深度对比 EventSourcedBehavior 与 Pekko 1.1 DurableStateBehavior、快照裁剪与存储插件、Schema Evolution 序列化演进，以及 PersistenceQuery + Pekko Projection 精确一次 CQRS 闭环。"
 permalink: "/2026/12/15/pekko-internals-7-persistence-cqrs/"
 keywords: Apache Pekko, Pekko Persistence, Event Sourcing, Durable State, CQRS, Pekko Projection, Schema Evolution
 categories: [Pekko]
-tags: [Pekko, 原理精讲, 分布式系统, Actor]
+tags: [Pekko, 核心原理, 分布式系统, Actor]
 mermaid: true
 math: true
 last_modified_at: 2026-12-15

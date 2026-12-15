@@ -72,7 +72,7 @@ flowchart TB
         S3["ZIO 与 Flink 控制面（3 篇）"]
     end
     subgraph L2["第二层：分布式 Actor 并发运行时"]
-        P1["Apache Pekko 原理精讲（8 篇）"]
+        P1["Apache Pekko 原理与架构（8 篇）"]
         P2["Pekko 源码实战教材（5 篇）"]
     end
     subgraph L3["第三层：数据库内核与实时 CDC / 集成引擎"]

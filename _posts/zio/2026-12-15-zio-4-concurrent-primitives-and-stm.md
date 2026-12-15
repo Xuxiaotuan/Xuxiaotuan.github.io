@@ -1,6 +1,6 @@
 ---
 layout: post
-title: "ZIO 2 精讲（四）：无锁并发原语与软件事务内存（STM）——Ref、Promise、Queue、Hub 与可组合原子事务"
+title: "ZIO 2 深入解析（四）：无锁并发原语与软件事务内存（STM）——Ref、Promise、Queue、Hub 与可组合原子事务"
 description: "全面剖析 ZIO 2 无锁并发状态 Ref 与 Ref.Synchronized、一次性信号 Promise、有界背压 Queue、多播广播 Hub 与 Semaphore 限流；深入拆解 ZSTM 软件事务内存原理，用 TRef/TMap/TQueue 与 STM.retry 彻底消灭跨资源死锁。"
 permalink: "/2026/12/15/zio-4-concurrent-primitives-and-stm/"
 keywords: ZIO 2, STM, ZSTM, Ref, Promise, Queue, Hub, Semaphore, Concurrency, Scala 3

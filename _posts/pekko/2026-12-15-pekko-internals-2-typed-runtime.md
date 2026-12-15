@@ -1,11 +1,11 @@
 ---
 layout: post
-title: "Apache Pekko 原理与架构精讲（二）：Pekko Actor Typed 内核解剖——ActorSystem、Mailbox、Dispatcher 与监管树"
+title: "Apache Pekko 原理与架构（二）：Pekko Actor Typed 内核解剖——ActorSystem、Mailbox、Dispatcher 与监管树"
 description: "深入剖析 ActorRef/UID、不可变 Behavior 状态机、Mailbox MPSC 队列与 Happens-Before 内存屏障、ForkJoin 与阻塞池隔离，以及 SupervisorStrategy 与 DeathWatch。"
 permalink: "/2026/12/15/pekko-internals-2-typed-runtime/"
 keywords: Apache Pekko, ActorSystem, Mailbox, Dispatcher, ForkJoinPool, SupervisorStrategy, DeathWatch
 categories: [Pekko]
-tags: [Pekko, 原理精讲, 分布式系统, Actor]
+tags: [Pekko, 核心原理, 分布式系统, Actor]
 mermaid: true
 math: true
 last_modified_at: 2026-12-15

@@ -1,6 +1,6 @@
 ---
 layout: post
-title: "MySQL 复制内核精讲（五）：Online DDL 底层演进与生产级 CDC 十大隐蔽深坑"
+title: "MySQL 复制内核（五）：Online DDL 底层演进与生产级 CDC 十大隐蔽深坑"
 description: "拆解 MySQL COPY、INPLACE 与 MySQL 8.0 INSTANT（Row Version）Online DDL 底层原理及对 Binlog/TableMap 的冲击，剖析 gh-ost/pt-osc 影子表对 CDC 的干扰策略，系统复盘生产级 MySQL CDC 十大真实深坑并给出上线参数核对清单。"
 permalink: "/2026/12/15/mysql-internals-5-online-ddl-and-cdc-traps/"
 keywords: MySQL, Online DDL, INSTANT, Row Version, gh-ost, pt-osc, CDC, Debezium, Flink CDC, Production Traps
@@ -473,7 +473,7 @@ ORDER BY TOTAL_ROW_VERSIONS DESC;
 
 ## 全系列收官结语
 
-至此，五篇 **《MySQL InnoDB 与 Binlog 复制内核精讲》** 全部完结。我们从磁盘页上隐藏的 6 字节 `DB_TRX_ID` 与 Undo 版本链出发，穿过 `ReadView` 快照隔离、翻越内部 XA 两阶段提交与三阶段 Group Commit、逐字节手拆了 Binlog ROW 线协议与 Debezium 流式解码器、用集合代数与 2PC 边界打通了 GTID 切主与 InnoDB/MDL 锁体系排障，最终在 Online DDL 三代演进、影子表切表协议与十大生产 CDC 深坑复盘中圆满收官。
+至此，五篇 **《MySQL InnoDB 与 Binlog 复制内核》** 全部完结。我们从磁盘页上隐藏的 6 字节 `DB_TRX_ID` 与 Undo 版本链出发，穿过 `ReadView` 快照隔离、翻越内部 XA 两阶段提交与三阶段 Group Commit、逐字节手拆了 Binlog ROW 线协议与 Debezium 流式解码器、用集合代数与 2PC 边界打通了 GTID 切主与 InnoDB/MDL 锁体系排障，最终在 Online DDL 三代演进、影子表切表协议与十大生产 CDC 深坑复盘中圆满收官。
 
 真正稳定的实时数据架构，从来不是把连接器配起来跑通 Demo 就万事大吉，而是对源端数据库的每一处刷盘、加锁、切主与 DDL 齿轮了然于胸。掌握了 MySQL 源端内核之后，你可以继续延伸阅读本仓的两套实时同步引擎深度专栏，看上层分布式流计算系统如何驾驭这套底层协议：
 

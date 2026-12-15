@@ -1,6 +1,6 @@
 ---
 layout: page
-title: "Apache Pekko 原理与架构精讲（八篇全集）"
+title: "Apache Pekko 原理与架构（八篇全集）"
 description: "系统讲解 Apache Pekko 1.1 核心原理、底层协议与架构设计：Actor 模型哲学、Typed 内核、七大交互模式、Artery 多通道与零拷贝序列化、Cluster Gossip/Phi Accrual/SBR 防脑裂、Sharding/CRDT、Persistence/CQRS 与 Streams/HTTP 生产调优。"
 permalink: /pekko-internals-series/
 last_modified_at: 2026-12-15
@@ -55,6 +55,6 @@ flowchart TB
 
 ## 与本仓另外两套专栏的配合方式
 
-1. **零基础 / 系统补课**：先按顺序通读本系列 **8 篇原理精讲**，建立完整的 Pekko 分布式心智模型；
+1. **零基础 / 系统补课**：先按顺序通读本系列 **8 篇原理与架构**，建立完整的 Pekko 分布式心智模型；
 2. **项目落地 / 抄作业避坑**：接着阅读[《用生产级 CDC 项目学透 Apache Pekko（5 篇实战教材）》](/pekko-practice-series/)，跟着 `sbt testOnly` 逐个跑通真实代码；
 3. **存储引擎深度研发**：最后精读[《Pekko CDC 内核剖析（5 篇）》](/pekko-cdc-series/)，看这套框架如何在万表 MySQL 复制与 Flink CDC 对撞压测中发挥威力。

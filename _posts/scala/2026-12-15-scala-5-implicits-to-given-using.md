@@ -1,6 +1,6 @@
 ---
 layout: post
-title: "Scala 深度精讲（五）：上下文抽象大重构——告别 implicit 魔法，拥抱 given / using / extension / derives"
+title: "Scala 深入解析（五）：上下文抽象大重构——告别 implicit 魔法，拥抱 given / using / extension / derives"
 description: "剖析 Scala 2 implicit 一词四用的历史痛点，用完整 JsonEncoder Type Class 并排对照 Scala 3 的 given、using、extension、Conversion 与 derives/Mirror/CanEqual 机制。"
 permalink: "/2026/12/15/scala-5-implicits-to-given-using/"
 keywords: Scala, Implicits, Type Class, given, using, extension, derives, Mirror, CanEqual
@@ -637,4 +637,4 @@ given CanEqual[OrderId, String] = CanEqual.derived
 
 ---
 
-*下一篇：[Scala 深度精讲（六）：并发、元编程宏与生产工程迁移——`Future`、Quoted 宏与 Scala 2.13 ↔ 3 互操作指南](/2026/12/15/scala-6-concurrency-macros-migration/)*
+*下一篇：[Scala 深入解析（六）：并发、元编程宏与生产工程迁移——`Future`、Quoted 宏与 Scala 2.13 ↔ 3 互操作指南](/2026/12/15/scala-6-concurrency-macros-migration/)*

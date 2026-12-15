@@ -1,6 +1,6 @@
 ---
 layout: post
-title: "ZIO 2 精讲（二）：Fiber 纤程内核解剖——调度器、协作式取消、结构化并发与百万级轻量任务"
+title: "ZIO 2 深入解析（二）：Fiber 纤程内核解剖——调度器、协作式取消、结构化并发与百万级轻量任务"
 description: "深入拆解 ZIO 2 FiberRuntime 虚拟栈机解释循环、Work-Stealing 线程池与阻塞池隔离、fork/forkDaemon/forkScoped 监督生命周期、zipPar/foreachPar/race 结构化并发原语、协作式中断安全模型，并与 JDK 21 虚拟线程深度对比。"
 permalink: "/2026/12/15/zio-2-fiber-runtime-and-structured-concurrency/"
 keywords: ZIO 2, Fiber, FiberRuntime, Work-Stealing, Structured Concurrency, Virtual Threads, Interrupt
@@ -510,4 +510,4 @@ final class ProductGateway(
 
 至此，单个服务内部的错误处理与并发调度都已无懈可击。但把视野拉高到整个拥有几十个 Service、数据库连接池、Kafka 客户端与定时协程的大型微服务时，两个终极架构难题摆在面前：**如何告别 Spring 运行时反射 DI 的启动慢与上线才炸？如何保证服务启动半途失败或收到 `SIGTERM` 优雅停机时，所有资源按严格逆序 100% 释放零泄漏？**
 
-下一篇《ZIO 2 精讲（三）：ZLayer 编译期依赖图与 Scope 确定性资源管理》，我们将深入解剖 `ZEnvironment` 异构类型容器、`ZIO.provide` 编译期宏连线引擎、DAG 并行初始化与 `Scope.Closeable` 的 LIFO 确定性资源生命周期。
+下一篇《ZIO 2 深入解析（三）：ZLayer 编译期依赖图与 Scope 确定性资源管理》，我们将深入解剖 `ZEnvironment` 异构类型容器、`ZIO.provide` 编译期宏连线引擎、DAG 并行初始化与 `Scope.Closeable` 的 LIFO 确定性资源生命周期。

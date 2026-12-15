@@ -1,6 +1,6 @@
 ---
 layout: page
-title: "ZIO 2 原理与函数式并发工程精讲（六篇全集）"
+title: "ZIO 2 原理与函数式并发（六篇全集）"
 description: "系统讲解 ZIO 2.1.x 函数式效应系统与高并发工程架构：ZIO[R, E, A] 三参数模型与 Cause 错误树、Fiber 纤程调度器与结构化并发、ZLayer 编译期依赖图与 Scope 资源管理、Ref/Promise/Queue/Hub/STM 无锁与事务并发、ZStream 拉模式背压管道，以及 Apache Pekko vs ZIO 2 架构选型与融合实战。"
 permalink: /zio-series/
 last_modified_at: 2026-12-15
@@ -51,9 +51,9 @@ flowchart TB
 
 ## 与本仓其他专栏的联动阅读路线
 
-1. **夯实语言基石**：如果你对 Scala 3 的 `enum`、联合类型（Union Types）、上下文函数、推导（`derives`）或型变还不熟悉，建议配合阅读[《Scala 2.13 与 Scala 3 深度精讲（六篇全集）》](/scala-series/)；
+1. **夯实语言基石**：如果你对 Scala 3 的 `enum`、联合类型（Union Types）、上下文函数、推导（`derives`）或型变还不熟悉，建议配合阅读[《Scala 2.13 与 Scala 3 深入解析（六篇全集）》](/scala-series/)；
 2. **源码级真实项目验证**：读完本系列第 1~5 篇后，强烈推荐立即精读本仓已落地的 **ZIO + Flink Kubernetes 控制面三部曲实战复盘**，看 `ZLayer`、`Scope`、`ZStream` 与类型化错误如何在多副本 K8s 控制面中真实运转：
    - [ZIO 与 Flink 控制面（一）：从 StreamPark 的旧笔记重新出发](/2026/10/14/zio-flink-control-plane-1/)
    - [ZIO 与 Flink 控制面（二）：沿一次请求读懂依赖、错误与资源管理](/2026/10/14/zio-flink-control-plane-2/)
    - [ZIO 与 Flink 控制面（三）：用一次 Savepoint 恢复检验多副本设计](/2026/10/14/zio-flink-control-plane-3/)
-3. **跨范式架构对照**：如果你想把 JVM 高并发的另一大流派（Actor 模型、去中心化 Gossip 集群、Cluster Sharding 与 Event Sourcing）一并吃透，可结合第 6 篇继续精读[《Apache Pekko 原理与架构精讲（八篇全集）》](/pekko-internals-series/)。
+3. **跨范式架构对照**：如果你想把 JVM 高并发的另一大流派（Actor 模型、去中心化 Gossip 集群、Cluster Sharding 与 Event Sourcing）一并吃透，可结合第 6 篇继续精读[《Apache Pekko 原理与架构（八篇全集）》](/pekko-internals-series/)。

@@ -1,6 +1,6 @@
 ---
 layout: post
-title: "Scala 深度精讲（一）：语言哲学与语法演进——从 Scala 2.13 到 Scala 3 的底层变革"
+title: "Scala 深入解析（一）：语言哲学与语法演进——从 Scala 2.13 到 Scala 3 的底层变革"
 description: "深入拆解 Scala OOP+FP 融合哲学、不可变与表达式导向设计，逐项对照 Scala 2.13 与 Scala 3 的可选缩进、顶层定义、@main 入口及 DOT 演算与 TASTy 中间表示。"
 permalink: "/2026/12/15/scala-1-philosophy-and-syntax/"
 keywords: Scala, Scala 2.13, Scala 3, Dotty, TASTy, DOT Calculus, Significant Indentation

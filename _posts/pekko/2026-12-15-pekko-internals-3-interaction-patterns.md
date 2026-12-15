@@ -1,11 +1,11 @@
 ---
 layout: post
-title: "Apache Pekko 原理与架构精讲（三）：Pekko Typed 交互模式与并发原语——Tell、Ask、PipeToSelf、Timer、Stash 与 Router"
+title: "Apache Pekko 原理与架构（三）：Pekko Typed 交互模式与并发原语——Tell、Ask、PipeToSelf、Timer、Stash 与 Router"
 description: "系统拆解 Pekko Typed 七大官方异步交互模式、HashedWheelTimer 定时器、有界 StashBuffer 以及 Pool/Group Router 动态负载均衡。"
 permalink: "/2026/12/15/pekko-internals-3-interaction-patterns/"
 keywords: Apache Pekko, Pekko Typed, AskPattern, pipeToSelf, messageAdapter, withTimers, StashBuffer, Router
 categories: [Pekko]
-tags: [Pekko, 原理精讲, 分布式系统, Actor]
+tags: [Pekko, 核心原理, 分布式系统, Actor]
 mermaid: true
 math: true
 last_modified_at: 2026-12-15

@@ -1,6 +1,6 @@
 ---
 layout: post
-title: "Scala 深度精讲（二）：代数数据类型（ADT）与模式匹配——从 sealed trait 到 Scala 3 enum、Union 与 Opaque Type"
+title: "Scala 深入解析（二）：代数数据类型（ADT）与模式匹配——从 sealed trait 到 Scala 3 enum、Union 与 Opaque Type"
 description: "从积类型与和类型出发，讲透穷尽模式匹配与 Option/Either/Try 容错建模，并逐项对比 Scala 2.13 sealed trait/AnyVal 与 Scala 3 enum、Union/Intersection 及零开销 Opaque Type。"
 permalink: "/2026/12/15/scala-2-adt-and-pattern-matching/"
 keywords: Scala, ADT, Pattern Matching, Scala 3 enum, Union Types, Intersection Types, Opaque Type

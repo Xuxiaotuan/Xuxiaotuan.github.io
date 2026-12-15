@@ -1,6 +1,6 @@
 ---
 layout: post
-title: "ZIO 2 精讲（五）：ZStream 拉模式背压流内核——Chunk 批处理、ZPipeline、窗口聚合与故障恢复"
+title: "ZIO 2 深入解析（五）：ZStream 拉模式背压流内核——Chunk 批处理、ZPipeline、窗口聚合与故障恢复"
 description: "深入解剖 ZStream[R, E, O] 基于 Pull 与 Chunk 零装箱批处理的拉模式背压内核，掌握 ZStream/ZPipeline/ZSink 三大组合代数、mapZIOPar 与 groupedWithin 并发微批、资源安全流式读取，以及结合 Schedule 指数退避加 Jitter 的断点续跑管道。"
 permalink: "/2026/12/15/zio-5-zstream-backpressure-and-pipelines/"
 keywords: ZIO 2, ZStream, ZPipeline, ZSink, Chunk, Backpressure, Schedule, Scala 3

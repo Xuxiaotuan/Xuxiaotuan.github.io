@@ -1,11 +1,11 @@
 ---
 layout: post
-title: "Apache Pekko 原理与架构精讲（五）：Pekko Cluster 内核原理——Gossip 协议、成员状态机、Phi Accrual 与 SBR 防脑裂"
+title: "Apache Pekko 原理与架构（五）：Pekko Cluster 内核原理——Gossip 协议、成员状态机、Phi Accrual 与 SBR 防脑裂"
 description: "拆解去中心化 P2P Gossip 向量时钟收敛、成员 6 态生命周期、Phi Accrual 自适应故障检测数学原理，以及内置免费 Split Brain Resolver 五大防脑裂策略。"
 permalink: "/2026/12/15/pekko-internals-5-cluster-gossip-sbr/"
 keywords: Apache Pekko, Pekko Cluster, Gossip, Vector Clock, Phi Accrual, Split Brain Resolver, SBR
 categories: [Pekko]
-tags: [Pekko, 原理精讲, 分布式系统, Actor]
+tags: [Pekko, 核心原理, 分布式系统, Actor]
 mermaid: true
 math: true
 last_modified_at: 2026-12-15

@@ -1,6 +1,6 @@
 ---
 layout: page
-title: "MySQL InnoDB 与 Binlog 复制内核精讲（五篇全集）"
+title: "MySQL InnoDB 与 Binlog 复制内核（五篇全集）"
 description: "面向数据库内核与实时数据链路工程师的五篇深度专栏：从 InnoDB MVCC/ReadView 一致性快照、Redo/Binlog 内部两阶段提交与 Group Commit，到 Binlog ROW 线协议拆包、GTID 集合演算与锁排障，最后直击 Online DDL 演进与生产级 CDC 十大深坑。"
 permalink: /mysql-internals-series/
 last_modified_at: 2026-12-15
@@ -51,6 +51,6 @@ flowchart TB
 
 本专栏专攻**源端数据库 MySQL 本身的存储与复制内核**，建议与本仓另外两套实时同步架构专栏配合阅读：
 
-1. **先打牢源端底座**：通读本系列 **5 篇 MySQL 复制内核精讲**，搞懂 InnoDB 事务、Binlog 协议、GTID 与 Online DDL 的一切边界条件；
+1. **先打牢源端底座**：通读本系列 **5 篇 MySQL 复制内核**，搞懂 InnoDB 事务、Binlog 协议、GTID 与 Online DDL 的一切边界条件；
 2. **Actor 模型万表 CDC 架构**：接着精读[《Pekko CDC 内核剖析》](/pekko-cdc-series/)，看如何利用 Apache Pekko 的单线程 Actor 邮箱、分片与背压流驾驭万表级 MySQL Binlog 消费；
 3. **流批一体增量快照架构**：同时对照[《Flink CDC 专栏》](/flink-cdc-series/)，理解无锁分片快照（Incremental Snapshot）如何利用高低水位线与 MySQL MVCC/Binlog 协议实现 Exactly-Once 同步。

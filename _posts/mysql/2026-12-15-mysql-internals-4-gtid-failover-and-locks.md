@@ -1,6 +1,6 @@
 ---
 layout: post
-title: "MySQL 复制内核精讲（四）：GTID 集合演算、主从切换边界与 InnoDB 锁体系排障"
+title: "MySQL 复制内核（四）：GTID 集合演算、主从切换边界与 InnoDB 锁体系排障"
 description: "对比 File/Position 与 GTID 集合演算机制，定位 Error 1236 位点丢失根因，剖析半同步复制（After-Sync vs After-Commit）在主从切换时的 CDC 防丢防重边界，系统梳理 InnoDB 行锁矩阵与 MDL 阻塞链现场排障 SQL。"
 permalink: "/2026/12/15/mysql-internals-4-gtid-failover-and-locks/"
 keywords: MySQL, GTID, Error 1236, Semi-Sync, After-Sync, InnoDB Lock, Next-Key Lock, MDL, performance_schema

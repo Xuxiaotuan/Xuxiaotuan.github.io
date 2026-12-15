@@ -1,6 +1,6 @@
 ---
 layout: post
-title: "Scala 深度精讲（三）：函数式编程与现代集合库——高阶函数、尾递归、for 推导与集合性能"
+title: "Scala 深入解析（三）：函数式编程与现代集合库——高阶函数、尾递归、for 推导与集合性能"
 description: "系统讲解 Scala 高阶函数、柯里化、By-Name 参数、@tailrec 尾递归、for 脱糖与 2.13 不可变集合底层性能，详解 Scala 3 自动 Eta-expansion、多态函数与上下文函数（?=>）。"
 permalink: "/2026/12/15/scala-3-fp-and-collections/"
 keywords: Scala, Functional Programming, Collections, Tail Recursion, For Comprehension, Context Functions

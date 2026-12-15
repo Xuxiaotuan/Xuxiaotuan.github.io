@@ -1,6 +1,6 @@
 ---
 layout: post
-title: "ZIO 2 精讲（六）：架构终极对决——Apache Pekko（Actor 集群）vs ZIO 2（Effect Fiber）选型与融合实战"
+title: "ZIO 2 深入解析（六）：架构终极对决——Apache Pekko（Actor 集群）vs ZIO 2（Effect Fiber）选型与融合实战"
 description: "从计算模型、分布式集群能力、性能表现与团队心智负担全方位深度对比 Apache Pekko（Actor 集群）与 ZIO 2（Effect Fiber），剖析双引擎融合架构（ZIO 2 声明式控制面 + Pekko Cluster/Flink 有状态数据面），给出清晰可落地的架构选型决策树。"
 permalink: "/2026/12/15/zio-6-pekko-vs-zio-architecture-decision/"
 keywords: ZIO 2, Apache Pekko, Actor Model, Effect System, Cluster Sharding, Architecture Decision, Scala 3
@@ -15,7 +15,7 @@ last_modified_at: 2026-12-15
 
 几乎每一个准备采用 Scala 3 搭建核心中台、实时数据平台或高并发网关的技术负责人，都会在立项评审会上被抛来同一个灵魂拷问：*“有了 ZIO 2 的百万 Fiber 和 ZSTM，还需要 Apache Pekko 吗？或者反过来，既然 Pekko 既有 Actor 又有 Streams 和 HTTP，为什么还要学 ZIO 2？”*
 
-社区里充斥着非黑即白的教派争吵，却极少有人从**第一性原理与生产运维真相**把两者放在同一张架构解剖台上做量化对照。本篇作为《ZIO 2 精讲》六篇全集的终章，将从 **8 个硬核工程维度**逐项拆解两者的能力边界，揭示它们最本质的分水岭，展示工业级**“ZIO 2 声明式控制面 + Apache Pekko / Flink 有状态数据面”双引擎融合架构**与 Scala 3 桥接实战，并给出一套拿来即用的 **5 步架构选型决策树**。
+社区里充斥着非黑即白的教派争吵，却极少有人从**第一性原理与生产运维真相**把两者放在同一张架构解剖台上做量化对照。本篇作为《ZIO 2 原理与函数式并发》六篇全集的终章，将从 **8 个硬核工程维度**逐项拆解两者的能力边界，揭示它们最本质的分水岭，展示工业级**“ZIO 2 声明式控制面 + Apache Pekko / Flink 有状态数据面”双引擎融合架构**与 Scala 3 桥接实战，并给出一套拿来即用的 **5 步架构选型决策树**。
 
 ---
 
@@ -65,7 +65,7 @@ last_modified_at: 2026-12-15
 
 这是架构选型中**权重超过 60% 的决定性分水岭**。
 
-**Apache Pekko 1.1 开箱自带一整套历经 15 年全球金融、电信、物联网生产血战打磨的去中心化 P2P 集群基础设施**（本仓已在[《Apache Pekko 原理精讲》](/pekko-internals-series/) 8 篇长文中完整剖析其源码内核）：
+**Apache Pekko 1.1 开箱自带一整套历经 15 年全球金融、电信、物联网生产血战打磨的去中心化 P2P 集群基础设施**（本仓已在[《Apache Pekko 原理与架构》](/pekko-internals-series/) 8 篇长文中完整剖析其源码内核）：
 - **Artery 传输层**：基于 Aeron UDP 或高性能 TCP 的低延迟零拷贝节点互联；
 - **Gossip 成员管理 + Phi Accrual 故障检测器**：不依赖 ZooKeeper/etcd 中心节点，集群节点间通过 Gossip 达成成员视图收敛，用统计学置信度 $\phi$ 动态识别节点失联；
 - **Split Brain Resolver（SBR）**：网络分区脑裂时自动按 `keep-majority` / `lease-majority` 等策略果断裁决并自杀少数派节点，守住分布式唯一性红线；
@@ -318,7 +318,7 @@ flowchart TD
 
 ## 全系列六篇总览与进阶路线
 
-到此，《ZIO 2 原理与函数式并发工程精讲》六篇全集正式收官。回头俯瞰整套知识地图，每一篇都是环环相扣的工程底座：
+到此，《ZIO 2 原理与函数式并发》六篇全集正式收官。回头俯瞰整套知识地图，每一篇都是环环相扣的工程底座：
 
 1. **[第一篇：Effect System 哲学与 `ZIO[R, E, A]`](/2026/12/15/zio-1-effect-system-and-error-model/)** —— 从 Scala `Future` 痛点出发，确立 Lazy Blueprint 哲学、编译期三通道类型系统与 `Cause[E]` 无损错误树；
 2. **[第二篇：Fiber 纤程内核解剖](/2026/12/15/zio-2-fiber-runtime-and-structured-concurrency/)** —— 拆解 `FiberRuntime` 虚拟栈机、Work-Stealing 与阻塞池隔离、结构化并发与协作式中断，并与 JDK 21 虚拟线程深度对照；
@@ -329,7 +329,7 @@ flowchart TD
 
 接下来，推荐结合本仓的两大深度实战专题继续精进：
 - 看 **ZIO 2 控制面真实生产落地**：直达[《ZIO 与 Flink 控制面实战三部曲》](/2026/10/14/zio-flink-control-plane-1/)；
-- 看 **Apache Pekko 分布式集群与万表 CDC 源码内核**：横向对照[《Apache Pekko 原理与架构精讲》](/pekko-internals-series/)与[《Pekko CDC 内核剖析五部曲》](/2026/10/18/pekko-cdc-1-resident-tasks/)；
-- 夯实底层语言功底：查阅[《Scala 2.13 与 Scala 3 深度精讲》](/scala-series/)。
+- 看 **Apache Pekko 分布式集群与万表 CDC 源码内核**：横向对照[《Apache Pekko 原理与架构》](/pekko-internals-series/)与[《Pekko CDC 内核剖析五部曲》](/2026/10/18/pekko-cdc-1-resident-tasks/)；
+- 夯实底层语言功底：查阅[《Scala 2.13 与 Scala 3 深入解析》](/scala-series/)。
 
 愿这套融合了函数式严谨性与分布式实战智慧的并发内功，成为你未来十年构建高可靠 JVM 系统的架构护城河。

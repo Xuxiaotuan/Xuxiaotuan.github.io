@@ -1,11 +1,11 @@
 ---
 layout: post
-title: "Apache Pekko 原理与架构精讲（六）：集群高级模式——Cluster Sharding、Singleton、ShardedDaemon 与 Distributed Data (CRDT)"
-description: "精讲 Cluster Sharding 四层寻址与钝化再均衡、ClusterSingleton 迁移空窗与 ShardedDaemonProcess，以及 CRDT 半格数学原理（GCounter/PNCounter/ORSet/LWWMap）。"
+title: "Apache Pekko 原理与架构（六）：集群高级模式——Cluster Sharding、Singleton、ShardedDaemon 与 Distributed Data (CRDT)"
+description: "深入解析 Cluster Sharding 四层寻址与钝化再均衡、ClusterSingleton 迁移空窗与 ShardedDaemonProcess，以及 CRDT 半格数学原理（GCounter/PNCounter/ORSet/LWWMap）。"
 permalink: "/2026/12/15/pekko-internals-6-sharding-crdt/"
 keywords: Apache Pekko, Cluster Sharding, Cluster Singleton, ShardedDaemonProcess, Distributed Data, CRDT, LWWMap
 categories: [Pekko]
-tags: [Pekko, 原理精讲, 分布式系统, Actor]
+tags: [Pekko, 核心原理, 分布式系统, Actor]
 mermaid: true
 math: true
 last_modified_at: 2026-12-15

@@ -1,6 +1,6 @@
 ---
 layout: post
-title: "ZIO 2 精讲（一）：Effect System 哲学与 ZIO[R, E, A]——为什么函数式效应能根治异常与副作用失控？"
+title: "ZIO 2 深入解析（一）：Effect System 哲学与 ZIO[R, E, A]——为什么函数式效应能根治异常与副作用失控？"
 description: "从 Scala Future 的急切求值、不可取消与缺乏类型错误痛点出发，深入拆解 ZIO 2 的 Lazy Blueprint 哲学、ZIO[R, E, A] 三参数模型与核心别名、Fail/Die/Interrupt 与 Cause[E] 无损错误树，附 Scala 3 业务错误处理完整实战。"
 permalink: "/2026/12/15/zio-1-effect-system-and-error-model/"
 keywords: ZIO 2, Effect System, Scala 3, Cause, Typed Error, Defect, Future, Lazy Blueprint
@@ -568,4 +568,4 @@ object PaymentHttpBoundary:
 
 下一个硬核问题随之而来：**既然 `ZIO` 蓝图只是一棵堆上 AST 指令树，运行时究竟如何在零 JVM 栈溢出的前提下同时驱动百万级纤程，并实现微秒级调度、阻塞 I/O 隔离、无侵入 `TraceId` 透传与绝对安全的协作式中断？**
 
-下一篇《ZIO 2 精讲（二）：Fiber 纤程内核解剖》，我们将直接深入 `zio.internal.FiberRuntime` 虚拟栈机与 `ZScheduler` 源码机制，并与 JDK 21 Virtual Threads 展开正面深度对照。
+下一篇《ZIO 2 深入解析（二）：Fiber 纤程内核解剖》，我们将直接深入 `zio.internal.FiberRuntime` 虚拟栈机与 `ZScheduler` 源码机制，并与 JDK 21 Virtual Threads 展开正面深度对照。

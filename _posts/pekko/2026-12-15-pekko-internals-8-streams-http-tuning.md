@@ -1,11 +1,11 @@
 ---
 layout: post
-title: "Apache Pekko 原理与架构精讲（八）：Pekko Streams、Pekko HTTP 与生产可观测调优全景"
+title: "Apache Pekko 原理与架构（八）：Pekko Streams、Pekko HTTP 与生产可观测调优全景"
 description: "讲透 Reactive Streams 动态推拉背压、Operator Fusion 与 async 异步边界、GraphStage/WorkPulling/StreamRefs、全栈流式 Pekko HTTP 以及七大维度生产上线调优检查清单。"
 permalink: "/2026/12/15/pekko-internals-8-streams-http-tuning/"
 keywords: Apache Pekko, Pekko Streams, Backpressure, Operator Fusion, Pekko HTTP, StreamRefs, Production Tuning
 categories: [Pekko]
-tags: [Pekko, 原理精讲, 分布式系统, Actor]
+tags: [Pekko, 核心原理, 分布式系统, Actor]
 mermaid: true
 math: true
 last_modified_at: 2026-12-15
@@ -580,7 +580,7 @@ pekko {
 
 ## 全系列结语：构建面向未来的弹性分布式系统
 
-至此，**《Apache Pekko 原理与架构精讲（八篇全集）》**全部完结。回顾这八篇从单机内核到分布式集群再到生产调优的完整旅程：
+至此，**《Apache Pekko 原理与架构（八篇全集）》**全部完结。回顾这八篇从单机内核到分布式集群再到生产调优的完整旅程：
 
 - 在[第一篇](/2026/12/15/pekko-internals-1-actor-model/)至[第三篇](/2026/12/15/pekko-internals-3-interaction-patterns/)中，我们以 Actor 模型的第一性原理重塑了并发心智——用不可变消息、隔离状态、Typed 状态机与监管树取代脆弱的共享内存锁；
 - 在[第四篇](/2026/12/15/pekko-internals-4-artery-serialization/)至[第六篇](/2026/12/15/pekko-internals-6-sharding-crdt/)中，我们借由 Artery 多通道传输、去中心化 Gossip、Phi Accrual、Split Brain Resolver 与 Cluster Sharding/CRDT，把内存级并发计算无缝延展到了横跨数十台节点的无中心弹性集群；
@@ -589,4 +589,4 @@ pekko {
 如果你希望立刻动手把这些原理敲成可运行的真实工程代码，欢迎继续阅读本仓库配套的两套深度实战专栏：
 - [《用生产级 CDC 项目学透 Apache Pekko（5 篇实战教材）》](/pekko-practice-series/)——逐行拆解可运行测试代码；
 - [《Pekko CDC 内核剖析（5 篇）》](/pekko-cdc-series/)——深入万表 MySQL 实时同步与 Flink CDC 基准对撞的真实架构现场；
-- 或返回[八篇原理精讲总目录](/pekko-internals-series/)按需查阅。
+- 或返回[八篇原理与架构总目录](/pekko-internals-series/)按需查阅。

@@ -1,6 +1,6 @@
 ---
 layout: post
-title: "MySQL 复制内核精讲（二）：Redo Log、Binlog 与内部两阶段提交（2PC）——Crash-Safe 与 Group Commit 解剖"
+title: "MySQL 复制内核（二）：Redo Log、Binlog 与内部两阶段提交（2PC）——Crash-Safe 与 Group Commit 解剖"
 description: "解剖 InnoDB Buffer Pool 与 WAL Redo Log、Server 层 Binlog 的协同机制，完整推演内部 XA 两阶段提交（2PC）在三种断电场景下的崩溃恢复逻辑，并深入解析双 1 代价、三阶段 Group Commit 与大事务复制延迟。"
 permalink: "/2026/12/15/mysql-internals-2-redo-binlog-two-phase-commit/"
 keywords: MySQL, InnoDB, Redo Log, Binlog, Two-Phase Commit, 2PC, Crash-Safe, Group Commit, WAL

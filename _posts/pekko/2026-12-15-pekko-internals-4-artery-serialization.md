@@ -1,11 +1,11 @@
 ---
 layout: post
-title: "Apache Pekko 原理与架构精讲（四）：Pekko Remoting 与 Artery 引擎——多通道传输、序列化体系与零拷贝优化"
+title: "Apache Pekko 原理与架构（四）：Pekko Remoting 与 Artery 引擎——多通道传输、序列化体系与零拷贝优化"
 description: "解析 Artery TCP/Aeron 三通道防队头阻塞架构、Jackson CBOR / Protobuf / 零拷贝 ByteBufferSerializer 大端序规范，以及 At-Most-Once 与 Quarantine 隔离机制。"
 permalink: "/2026/12/15/pekko-internals-4-artery-serialization/"
 keywords: Apache Pekko, Artery, Remoting, Serialization, Jackson CBOR, Protobuf, ByteBufferSerializer, Quarantine
 categories: [Pekko]
-tags: [Pekko, 原理精讲, 分布式系统, Actor]
+tags: [Pekko, 核心原理, 分布式系统, Actor]
 mermaid: true
 math: true
 last_modified_at: 2026-12-15

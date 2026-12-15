@@ -1,6 +1,6 @@
 ---
 layout: post
-title: "MySQL 复制内核精讲（三）：Binlog ROW 线协议拆包——Event 结构、行镜像与 Debezium 流式解码"
+title: "MySQL 复制内核（三）：Binlog ROW 线协议拆包——Event 结构、行镜像与 Debezium 流式解码"
 description: "手拆 MySQL 复制协议握手（COM_BINLOG_DUMP / COM_BINLOG_DUMP_GTID）与 Binlog Event 19 字节通用头、Body、CRC32 字节布局，剖析 binlog_row_image 与 binlog_row_metadata=FULL 对 CDC 的影响，以及 Debezium 内存 Schema 历史与流式行解码全流程。"
 permalink: "/2026/12/15/mysql-internals-3-binlog-row-protocol-debezium/"
 keywords: MySQL, Binlog, ROW Format, Wire Protocol, COM_BINLOG_DUMP_GTID, TableMapEvent, Debezium, CDC

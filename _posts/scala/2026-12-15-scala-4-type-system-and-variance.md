@@ -1,6 +1,6 @@
 ---
 layout: post
-title: "Scala 深度精讲（四）：Scala 类型系统深潜——型变、边界、路径依赖、Type Lambda 与 Match Types"
+title: "Scala 深入解析（四）：Scala 类型系统深潜——型变、边界、路径依赖、Type Lambda 与 Match Types"
 description: "彻底厘清协变（+A）与逆变（-A）的位置法则、上下界与路径依赖类型，对比 Scala 2 匿名结构投影/早初始化与 Scala 3 原生 Type Lambda、Trait 参数、Match Types 与 open/export。"
 permalink: "/2026/12/15/scala-4-type-system-and-variance/"
 keywords: Scala, Type System, Variance, Path-Dependent Types, Type Lambda, Match Types, Trait Parameters
@@ -739,4 +739,4 @@ val portNum: Int = precise.value  // ✅ 直接访问 IntConfig 独有字段，�
 
 ---
 
-*下一篇：[Scala 深度精讲（五）：上下文抽象大重构——告别 `implicit` 魔法，拥抱 `given / using / extension / derives`](/2026/12/15/scala-5-implicits-to-given-using/)*
+*下一篇：[Scala 深入解析（五）：上下文抽象大重构——告别 `implicit` 魔法，拥抱 `given / using / extension / derives`](/2026/12/15/scala-5-implicits-to-given-using/)*
