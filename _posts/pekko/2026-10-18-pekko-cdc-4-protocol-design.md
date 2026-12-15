@@ -1,14 +1,14 @@
 ---
 layout: post
 title: "Pekko CDC 内核剖析（四）：无锁全量转流与多版本 Schema——从一致性快照切分到在线加列"
-description: "用双会话 SQL 反例证伪跨连接游标续扫，深入剖析联合主键行构造器波次对齐切片、(B, F] 全镜像右覆盖与二级唯一键因果槽守卫、F=B 空表快路与批量围栏、MySQL 1412 切片自愈及流内多版本 schemaId 卡缝演进。"
+description: "用双会话 SQL 反例证伪跨连接游标续扫，深入剖析联合主键行构造器波次对齐切片与 SnapshotWorkPullingCoordinator 拉取协调、(B, F] 全镜像右覆盖与二级唯一键因果槽守卫、F=B 空表快路、MySQL 1412 切片自愈及 CaptureSchemaStore 多版本演进。"
 permalink: "/2026/10/18/pekko-cdc-4-protocol-design/"
-keywords: Pekko, CDC, MySQL, BootstrapSnapshot, SnapshotChunkWorker, CausalitySlotDetector, OnlineDdlTableGraphEvolver, SchemaEvolution
+keywords: Pekko, CDC, MySQL, BootstrapSnapshot, SnapshotChunkWorker, SnapshotWorkPullingCoordinator, CaptureSchemaStore, OnlineDdlTableGraphEvolver
 categories: [Pekko]
 tags: [CDC, Pekko, MySQL, 源码分析]
 mermaid: true
 math: true
-last_modified_at: 2026-12-14
+last_modified_at: 2026-12-15
 ---
 
 [系列导读](/pekko-cdc-series/) · [第一篇：执行模型与资源边界](/2026/10/18/pekko-cdc-1-resident-tasks/) · [第二篇：行变更生命周期](/2026/10/18/pekko-cdc-2-recovery-contract/) · [第三篇：崩溃恢复与 Purge](/2026/10/18/pekko-cdc-3-mysql-journal-experiment/) · [第四篇：无锁转流与多版本 Schema](/2026/10/18/pekko-cdc-4-protocol-design/) · [第五篇：与 Flink CDC 的路线对照](/2026/10/18/pekko-cdc-5-flink-comparison/) · [验证档案](/pekko-cdc-series/verification/)
@@ -31,7 +31,7 @@ last_modified_at: 2026-12-14
 
 ## 1 两个双会话 SQL 反例：为什么朴素快照与跨连接续扫必然丢数据？
 
-在看 [`BootstrapRunner.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/ed8a9ae/worker/src/main/scala/cn/xuyinyin/magic/cdc/worker/bootstrap/BootstrapRunner.scala) 源码之前，先用两段最小双会话 MySQL 时序把工程上最容易踩进去的两条“捷径”彻底证伪。
+在看 [`BootstrapRunner.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/3d67e28/worker/src/main/scala/cn/xuyinyin/magic/cdc/worker/bootstrap/BootstrapRunner.scala) 源码之前，先用两段最小双会话 MySQL 时序把工程上最容易踩进去的两条“捷径”彻底证伪。
 
 ### 1.1 反例一：先扫完全表再读 `SHOW MASTER STATUS` 接 Binlog
 
@@ -74,7 +74,7 @@ C2> SELECT id FROM orders_06 WHERE id > 'ord-100' ORDER BY id LIMIT 1;
 
 结果触目惊心：**`'ord-050'` 人间蒸发了！** 对旧连接 `C1` 来说它提交得太晚（被 MVCC 隐藏），对新连接 `C2` 来说它的主键值又太小（被 `WHERE id > 'ord-100'` 跳过）。
 
-这正是 [`BootstrapSnapshot.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/ed8a9ae/worker/src/main/scala/cn/xuyinyin/magic/cdc/worker/bootstrap/mysql/BootstrapSnapshot.scala) 文件头注释写死 `One read view per window. Page offsets are never resumed in a replacement transaction` 的数学原因：**不同时刻建立的两个 InnoDB `ReadView` 之间不存在任何游标可拼接性；要想绝不漏掉 `'ord-050'`，唯一的充要条件是在 `t0` 任何快照事务开启之前，先在源端物理 Binlog 流中打入并闭合订阅起点围栏 `B`，确保 `t1` 写入的 `'ord-050'` 100% 落入共享日志 `L(B, ...]`，待快照扫完后由回放阶段精确补齐！**
+这正是 [`BootstrapSnapshot.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/3d67e28/worker/src/main/scala/cn/xuyinyin/magic/cdc/worker/bootstrap/mysql/BootstrapSnapshot.scala) 文件头注释写死 `One read view per window. Page offsets are never resumed in a replacement transaction` 的数学原因：**不同时刻建立的两个 InnoDB `ReadView` 之间不存在任何游标可拼接性；要想绝不漏掉 `'ord-050'`，唯一的充要条件是在 `t0` 任何快照事务开启之前，先在源端物理 Binlog 流中打入并闭合订阅起点围栏 `B`，确保 `t1` 写入的 `'ord-050'` 100% 落入共享日志 `L(B, ...]`，待快照扫完后由回放阶段精确补齐！**
 
 ---
 
@@ -123,7 +123,7 @@ require(f("f") == "ROW" && f("r") == "FULL" && f("o") == "1", "unsupported boots
 
 ### 2.3 路径二（默认高速路径）：跨节点并行直扫直写 + `(B, F]` 右覆盖收敛定理与二级唯一键边界
 
-开启 `fast-snapshot = true` 后，[`BootstrapSnapshotStrategy.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/ed8a9ae/worker/src/main/scala/cn/xuyinyin/magic/cdc/worker/bootstrap/mysql/BootstrapSnapshotStrategy.scala) 省去全部 `LOW / HIGH` 窗口围栏与状态库中转页，直接通过 [`SnapshotChunkWorker.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/ed8a9ae/worker/src/main/scala/cn/xuyinyin/magic/cdc/worker/stream/SnapshotChunkWorker.scala) 发现集群内所有存活 Worker Pod，按**集群全局总并发上限 `effectiveParallelism`**（而非每 Pod 倍增，严防多副本扩容把目标 MySQL 连接与内存打到 OOM）轮询派发切片；单切片失败自动 1 秒后重查 `Receptionist` 改派其他健康节点重试：
+开启 `fast-snapshot = true` 后，[`BootstrapSnapshotStrategy.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/3d67e28/worker/src/main/scala/cn/xuyinyin/magic/cdc/worker/bootstrap/mysql/BootstrapSnapshotStrategy.scala) 省去全部 `LOW / HIGH` 窗口围栏与状态库中转页，默认通过 [`SnapshotChunkWorker.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/3d67e28/worker/src/main/scala/cn/xuyinyin/magic/cdc/worker/stream/SnapshotChunkWorker.scala) 发现集群内所有存活 Worker Pod，按**集群全局总并发上限 `effectiveParallelism`**（而非每 Pod 倍增，严防多副本扩容把目标 MySQL 连接与内存打到 OOM）轮询派发切片，单切片失败自动 1 秒后重查 `Receptionist` 改派其他健康节点重试；在 Pekko-Native CDC v2 中，还可打开 `pekko.cdc.snapshot.work-pulling = true` 切换至 [`SnapshotWorkPullingCoordinator.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/3d67e28/worker/src/main/scala/cn/xuyinyin/magic/cdc/worker/stream/SnapshotWorkPullingCoordinator.scala)（基于 Pekko Typed `WorkPullingProducerController / ConsumerController` 需求驱动拉取），彻底避免慢节点或 GC 抖动节点拖慢整波快照进度：
 
 ```scala
 // SnapshotChunkWorker.scala —— 跨 Worker 节点有界扇出与切片级故障改派
@@ -167,13 +167,13 @@ Source(ranges)
 2. Worker-1 较早开启快照扫第 1 片 `[1, 10000]`，读到了旧行 `(1, 'a@x.com')` 写入目标表；
 3. Worker-2 较晚开启快照扫第 10 片 `[90001, 100000]`，读到了 $t_1$ 提交后的新行 `(100000, 'a@x.com')`，往目标表执行 `INSERT ... ON DUPLICATE KEY UPDATE` 时，**直接撞上二级唯一索引 `email = 'a@x.com'` 冲突，甚至把主键 `1` 的行原地篡改掉**！
 
-正因看透了这个反例，内核在 [`BootstrapTarget.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/ed8a9ae/worker/src/main/scala/cn/xuyinyin/magic/cdc/worker/bootstrap/BootstrapTarget.scala) 启动时自动通过 `DatabaseMetaData.getIndexInfo` 探测目标表全部二级唯一索引（缓存 60s 元数据）：对含二级唯一索引的表，在快照转流期自动约束并发冲突路径，并在增量流阶段自动挂载 [`CausalitySlotDetector.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/ed8a9ae/worker/src/main/scala/cn/xuyinyin/magic/cdc/worker/causality/CausalitySlotDetector.scala)，将每条变更涉及的 `PK + 全部非空 UK 前后镜像元组` 映射进 1,024 槽位因果冲突图——无唯一键交集的行照常跨通道并发，共享同一唯一邮箱的 `DELETE(1, 'a@x.com') -> INSERT(100000, 'a@x.com')` 则沿因果边严格串行落库！
+正因看透了这个反例，内核在 [`BootstrapTarget.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/3d67e28/worker/src/main/scala/cn/xuyinyin/magic/cdc/worker/bootstrap/BootstrapTarget.scala) 启动时自动通过 `DatabaseMetaData.getIndexInfo` 探测目标表全部二级唯一索引（缓存 60s 元数据）：对含二级唯一索引的表，在快照转流期自动约束并发冲突路径，并在增量流阶段自动挂载 [`CausalitySlotDetector.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/3d67e28/worker/src/main/scala/cn/xuyinyin/magic/cdc/worker/causality/CausalitySlotDetector.scala)，将每条变更涉及的 `PK + 全部非空 UK 前后镜像元组` 映射进 1,024 槽位因果冲突图——无唯一键交集的行照常跨通道并发，共享同一唯一邮箱的 `DELETE(1, 'a@x.com') -> INSERT(100000, 'a@x.com')` 则沿因果边严格串行落库！
 
 ### 2.4 万表冷启动加速器：`F = B` 空表零行直切与 `SUBSCRIBE_BATCH / F_BATCH` 批量围栏
 
 在冲刺 K8s **独立域 `10,000` 表 100% 冷启动**时，我们遇到了一个非常典型的多租户生产特征：一万张已建好的租户分表里，往往有几千张是尚未产生业务行（或刚建好待用）的空表，外加一批有存量数据的活跃表。如果每张空表也老老实实走完“单表写一条 `SUBSCRIBE` 控制事务 → 等 `B` 闭合 → 规划切片 → 派发 `SnapshotChunkWorker` → 单表再写一条 `F` 控制事务 → 等 `F` 闭合 → 跑空回放”，一万张表就要往源库 `pekko_capture_control` 串行打入 **20,000 个独立 Binlog 事务**！
 
-为此，内核在 `BootstrapRunner` 与捕获控制面落地了两项无损加速（详见 [`2026-12-11-batch-marker-design.md`](https://github.com/Xuxiaotuan/pekko-reference/blob/ed8a9ae/docs/zh/research/2026-12-11-batch-marker-design.md)）：
+为此，内核在 `BootstrapRunner` 与捕获控制面落地了两项无损加速（详见 [`2026-12-11-batch-marker-design.md`](https://github.com/Xuxiaotuan/pekko-reference/blob/3d67e28/docs/zh/research/2026-12-11-batch-marker-design.md)）：
 1. **`SUBSCRIBE_BATCH` 与 `F_BATCH` 批量控制标记合并**：在 `batch-window` 时间窗内同时请求订阅或请求打终点 `F` 的多张表，在源库 `pekko_capture_control` 中合并为**单条批量标记事务**一次性写入并随同一个事务 `END` 闭合，瞬间把源库控制表 Binlog 事务数削减一到两个数量级；
 2. **`F = B` 空表零行直接切流**：当 `B` 闭合后，`BootstrapSnapshot` 在单次轻量探测中若确认源表在当前一致性读视图下为空（`0` 行），直接令终点围栏 **`F = B`**，跳过切片分发、无需再向源库申请 `F` 标记、直接越过 `REPLAYING` 无缝跃迁至 `STREAMING`！这正是 `10,000` 张表能在单套 K8s 域内 100% 全部追平进入 `STREAMING` 并全部通过同切点对账的关键工程支点。
 
@@ -191,7 +191,7 @@ java.sql.SQLException: Table definition has changed, please retry transaction (E
 
 成因来自 MySQL 8.0 数据字典（Data Dictionary）与 InnoDB MVCC 的版本护栏：切片事务的 `ReadView` 建立于 $t_0$，而 `ALTER TABLE` 在 $t_1 > t_0$ 更新了该表的数据字典定义版本号；当连接在 $t_2$ 执行查询时，InnoDB 拒绝用 $t_1$ 的新表结构去解释 $t_0$ 的旧 Undo 版本，强制要求客户端关闭事务重开。
 
-内核在 [`ExecutionFailure.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/ed8a9ae/common/src/main/scala/cn/xuyinyin/magic/cdc/model/ExecutionFailure.scala) 中将 MySQL 错误码 `1412` 精确归入可自愈瞬态错误：
+内核在 [`ExecutionFailure.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/3d67e28/common/src/main/scala/cn/xuyinyin/magic/cdc/model/ExecutionFailure.scala) 中将 MySQL 错误码 `1412` 精确归入可自愈瞬态错误：
 - `SnapshotChunkWorker` 仅关闭旧连接、1 秒后在最新表结构下开启新短事务**原地重扫当前失败的那 1 个切片**（前面已落库的 6 个切片零重扫）；
 - 由于起点 `B` 早在 $t_0$ 之前就已闭合，那条 `ALTER TABLE` 及其前后的所有行变更早已带着各自的 `schemaId` 躺在 `L(B, F]` 中，进入 `REPLAYING` 后自动触发目标表补列并回放收敛，全程 **0 人工介入**。
 
@@ -201,9 +201,9 @@ java.sql.SQLException: Table definition has changed, please retry transaction (E
 
 内核通过三步流水把表结构变成了**跟随每一帧数据流动的多版本不可变属性**：
 
-1. **捕获侧版本封存**：每次表结构变更生成规范化 SHA-256 指纹 `schemaId`，完整列定义永久封存入 `pekko_capture_schemas`（分区回收时亦受 `pekko_capture_log_pinned` 保护），此后写入 `L` 的每一帧 `GROUP` 都在 `schema_id` 列打上事发时刻的精确指纹；
-2. **读取侧硬边界切批**：无论是持久日志慢路 [`CapturedLogReader.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/ed8a9ae/common/src/main/scala/cn/xuyinyin/magic/cdc/sharedlog/client/CapturedLogReader.scala) 的 `allEntries.takeWhile(_.schemaId == batchSchemaId)`，还是内存直推快路 `CaptureBatchStage` 的 `pending.headOption.forall(_.schemaId == head.schemaId)`，**一旦侦测到下一帧 `schemaId` 变化，当场截断当前批次**——下游收到的任意一个 `CdcCapturedBatch` 永远是纯净的单一 Schema 版本！
-3. **落库前卡缝幂等演进**：在 [`OnlineDdlTableGraphEvolver.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/ed8a9ae/worker/src/main/scala/cn/xuyinyin/magic/cdc/worker/bootstrap/mysql/OnlineDdlTableGraphEvolver.scala) 与 [`CdcSchemaEvolution.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/ed8a9ae/common/src/main/scala/cn/xuyinyin/magic/cdc/schema/CdcSchemaEvolution.scala) 中，旧批次全部提交完毕、新版本首批次进入 `MySQLCdcApplyEngine` 之前，`ensureSchema` 自动比对前后结构并按策略裁决：
+1. **捕获侧版本封存（[`CaptureSchemaStore.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/3d67e28/storage/src/main/scala/cn/xuyinyin/magic/cdc/sharedlog/store/CaptureSchemaStore.scala)）**：每次表结构变更生成规范化 SHA-256 指纹 `schemaId`，完整列定义永久封存入 `pekko_capture_schemas` 与 16,384 条内容寻址 LRU 缓存（分区回收时亦受 `pekko_capture_log_pinned` 保护），`DROP/TRUNCATE` 破坏性 DDL 则写入 `SCHEMA_DROP` 隔离围栏；此后写入 `L` 的每一帧 `GROUP` 都在 `schema_id` 列打上事发时刻的精确指纹；
+2. **读取侧硬边界切批**：无论是持久日志慢路 [`CapturedLogReader.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/3d67e28/storage/src/main/scala/cn/xuyinyin/magic/cdc/sharedlog/client/CapturedLogReader.scala) 的 `allEntries.takeWhile(_.schemaId == batchSchemaId)`，还是内存直推快路 `CaptureBatchStage` 的 `pending.headOption.forall(_.schemaId == head.schemaId)`，**一旦侦测到下一帧 `schemaId` 变化，当场截断当前批次**——下游收到的任意一个 `CdcCapturedBatch` 永远是纯净的单一 Schema 版本！
+3. **落库前卡缝幂等演进**：在 [`OnlineDdlTableGraphEvolver.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/3d67e28/worker/src/main/scala/cn/xuyinyin/magic/cdc/worker/bootstrap/mysql/OnlineDdlTableGraphEvolver.scala) 与 [`CdcSchemaEvolution.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/3d67e28/common/src/main/scala/cn/xuyinyin/magic/cdc/schema/CdcSchemaEvolution.scala) 中，旧批次全部提交完毕、新版本首批次进入 `MySQLCdcApplyEngine` 之前，`ensureSchema` 自动比对前后结构并按策略裁决：
 
 ```scala
 // OnlineDdlTableGraphEvolver.scala —— 卡在新旧 schemaId 批次缝隙内的幂等演进器
