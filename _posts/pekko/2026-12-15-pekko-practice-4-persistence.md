@@ -11,8 +11,6 @@ math: true
 last_modified_at: 2026-12-15
 ---
 
-[教材目录](/pekko-practice-series/) · [第一篇：Typed Actor 范式](/2026/12/15/pekko-practice-1-typed-actor/) · [第二篇：Cluster 与 DData CRDT](/2026/12/15/pekko-practice-2-cluster-ddata/) · [第三篇：Cluster Sharding 万级治理](/2026/12/15/pekko-practice-3-cluster-sharding/) · [第四篇：Persistence 持久化演进](/2026/12/15/pekko-practice-4-persistence/) · [第五篇：Streams、Artery 与测试](/2026/12/15/pekko-practice-5-streams-artery-testing/) · [CDC 内核专栏](/pekko-cdc-series/)
-
 当一个 Sharded Actor 被 `Passivate` 钝化或所在 Pod 被重启、随后在另一台节点上复活时，它必须恢复之前的精确状态。**Pekko Persistence** 提供了两条截然不同的持久化路线：
 - **事件溯源（`EventSourcedBehavior`）**：不直接覆盖状态，而是把每次变更作为不可变事件追加进 `event_journal`，重启时先加载最近快照再重放后续事件；
 - **持久状态（`DurableStateBehavior`，Pekko 1.1 一等公民）**：每个实体只维护一张 `durable_state` 表的**单行最新状态**，每次持久化做一次带 `revision` 乐观锁的原地 `UPDATE`（UPSERT）。

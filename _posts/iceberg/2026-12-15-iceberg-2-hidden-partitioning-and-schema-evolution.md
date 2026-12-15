@@ -11,8 +11,6 @@ math: true
 last_modified_at: 2026-12-15
 ---
 
-[专栏总目录](/iceberg-series/) · [01. 四层元数据与 Catalog](/2026/12/15/iceberg-1-metadata-tree-and-catalog/) · [02. 隐藏分区与 Schema 演进](/2026/12/15/iceberg-2-hidden-partitioning-and-schema-evolution/) · [03. CoW/MoR 与 V3 DV](/2026/12/15/iceberg-3-cow-mor-and-deletion-vectors/) · [04. OCC 事务与表维护](/2026/12/15/iceberg-4-occ-transactions-and-maintenance/) · [05. Iceberg vs Paimon 对决](/2026/12/15/iceberg-5-iceberg-vs-paimon-architecture/) · [Paimon 存储内核](/paimon-storage-series/) · [Pekko CDC 专栏](/pekko-cdc-series/)
-
 在传统 Hive 数仓里，数据工程师最常踩的两颗雷莫过于：
 1. **显式分区列误用导致全表扫爆集群**：表里既有业务时间戳 `event_ts`，又人为冗余了一列字符串分区字段 `dt = '2026-12-15'`。业务分析师只写了 `WHERE event_ts >= '2026-12-15 00:00:00'` 忘了额外拼上 `AND dt >= '2026-12-15'`，引擎直接扫描全表三年的历史目录；
 2. **改分区粒度或删列重建引发灾难性返工**：业务量暴涨 10 倍，想把按天分区切成按小时分区，只能建新表重导百 TB 历史数据；或者把 `discount` 删掉半年后新建同名列 `discount`，查询旧 Parquet 文件时直接把半年前的脏数据当成新列复活——这就是臭名昭著的**“僵尸列（Zombie Column）”污染**。

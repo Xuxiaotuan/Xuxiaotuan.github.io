@@ -11,8 +11,6 @@ math: true
 last_modified_at: 2026-12-15
 ---
 
-[专栏总目录](/zio-series/) · [01. Effect 与错误模型](/2026/12/15/zio-1-effect-system-and-error-model/) · [02. Fiber 与结构化并发](/2026/12/15/zio-2-fiber-runtime-and-structured-concurrency/) · [03. ZLayer 与 Scope](/2026/12/15/zio-3-zlayer-and-resource-scope/) · [04. 并发原语与 STM](/2026/12/15/zio-4-concurrent-primitives-and-stm/) · [05. ZStream 背压流](/2026/12/15/zio-5-zstream-backpressure-and-pipelines/) · [06. Pekko vs ZIO 架构决策](/2026/12/15/zio-6-pekko-vs-zio-architecture-decision/) · [Scala 深度精讲](/scala-series/) · [Pekko 原理精讲](/pekko-internals-series/)
-
 当后端服务需要处理 50GB 的大文件导入、实时消费 Kafka 百万级事件，或从数据库全表游标导出到下游 ES/数仓时，把数据一次性读入 `List` 会立刻 OOM；而如果上游盲目“推（Push）”数据给慢速下游，内存中无界积压的缓冲区同样会拖垮 JVM。ZIO 生态内置的 **`ZStream`** 用极其简洁的函数式抽象，给出了**恒定内存、天然背压、高吞吐批处理与资源零泄漏**的一体化流式方案。
 
 ---

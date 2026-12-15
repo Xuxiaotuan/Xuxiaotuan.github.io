@@ -11,8 +11,6 @@ math: true
 last_modified_at: 2026-12-15
 ---
 
-[教材目录](/pekko-practice-series/) · [第一篇：Typed Actor 范式](/2026/12/15/pekko-practice-1-typed-actor/) · [第二篇：Cluster 与 DData CRDT](/2026/12/15/pekko-practice-2-cluster-ddata/) · [第三篇：Cluster Sharding 万级治理](/2026/12/15/pekko-practice-3-cluster-sharding/) · [第四篇：Persistence 持久化演进](/2026/12/15/pekko-practice-4-persistence/) · [第五篇：Streams、Artery 与测试](/2026/12/15/pekko-practice-5-streams-artery-testing/) · [CDC 内核专栏](/pekko-cdc-series/)
-
 前四篇解决了控制面与状态管理，但真正决定系统能不能跑出每秒数千乃至上万行吞吐、内存稳如直线不 OOM 的，是 **Pekko Streams** 与底层的 **Artery TCP 序列化层**。
 
 这一篇作为收官之作，直接解剖本仓最高频的四块数据面引擎源码：

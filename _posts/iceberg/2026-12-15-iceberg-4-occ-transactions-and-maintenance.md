@@ -11,8 +11,6 @@ math: true
 last_modified_at: 2026-12-15
 ---
 
-[专栏总目录](/iceberg-series/) · [01. 四层元数据与 Catalog](/2026/12/15/iceberg-1-metadata-tree-and-catalog/) · [02. 隐藏分区与 Schema 演进](/2026/12/15/iceberg-2-hidden-partitioning-and-schema-evolution/) · [03. CoW/MoR 与 V3 DV](/2026/12/15/iceberg-3-cow-mor-and-deletion-vectors/) · [04. OCC 事务与表维护](/2026/12/15/iceberg-4-occ-transactions-and-maintenance/) · [05. Iceberg vs Paimon 对决](/2026/12/15/iceberg-5-iceberg-vs-paimon-architecture/) · [Paimon 存储内核](/paimon-storage-series/) · [Pekko CDC 专栏](/pekko-cdc-series/)
-
 生产环境里的湖仓表从来不是“单写单读”的温室：白天 Flink 实时流每分钟提交一次 Append/Upsert，凌晨 Spark 批量任务执行分区修正与 `MERGE INTO`，后台定时作业同时在跑 `rewrite_data_files` 小文件压实、`expire_snapshots` 快照过期和 `remove_orphan_files` 孤儿清理——外加几十个在线 BI 查询正挂在历史快照上慢慢扫描。
 
 如果没有严密的并发冲突仲裁与生命周期安全边界，轻则作业频繁报错重试，重则出现数据静默丢失或线上慢查询大面积 `FileNotFoundException`。本篇全面剖析 Iceberg 的 **OCC 事务内核、WAP 数据门禁，以及四大表维护工程的底层原理与防事故红线**。

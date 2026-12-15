@@ -11,8 +11,6 @@ math: true
 last_modified_at: 2026-12-15
 ---
 
-[MySQL 专栏总目录](/mysql-internals-series/) · [01. MVCC 与 ReadView](/2026/12/15/mysql-internals-1-innodb-mvcc-readview/) · [02. Redo/Binlog 与 2PC](/2026/12/15/mysql-internals-2-redo-binlog-two-phase-commit/) · [03. Binlog ROW 协议与 Debezium](/2026/12/15/mysql-internals-3-binlog-row-protocol-debezium/) · [04. GTID 演算与锁体系](/2026/12/15/mysql-internals-4-gtid-failover-and-locks/) · [05. Online DDL 与 CDC 十大深坑](/2026/12/15/mysql-internals-5-online-ddl-and-cdc-traps/) · [Pekko CDC 内核](/pekko-cdc-series/) · [Flink CDC 专栏](/flink-cdc-series/)
-
 在生产实践中，几乎所有关于 MySQL 并发读写的诡异问题——“为什么 `BEGIN` 之后第一次查询竟然读到了后面提交的数据？”“为什么长事务会把线上磁盘和查询 RT 拖垮？”“为什么 Debezium / `mysqldump` 必须先开 Repeatable Read 事务再记 Binlog 位点？”——归根结底都指向同一个内核机制：**InnoDB 多版本并发控制（MVCC）与 `ReadView` 一致性快照**。本文从磁盘行格式出发，把这套机制拆解到数据结构与字节层面。
 
 ---

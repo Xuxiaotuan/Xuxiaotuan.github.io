@@ -1,30 +1,42 @@
 {% assign matched_series = nil %}
 {% assign current_idx = 0 %}
+{% assign prev_item = nil %}
+{% assign next_item = nil %}
 {% for s in site.data.series %}
   {% for item in s.posts %}
     {% if item.url == page.url %}
       {% assign matched_series = s %}
       {% assign current_idx = forloop.index %}
+      {% assign prev_idx = forloop.index0 | minus: 1 %}
+      {% assign next_idx = forloop.index0 | plus: 1 %}
+      {% if prev_idx >= 0 %}{% assign prev_item = s.posts[prev_idx] %}{% endif %}
+      {% if next_idx < s.posts.size %}{% assign next_item = s.posts[next_idx] %}{% endif %}
     {% endif %}
   {% endfor %}
 {% endfor %}
 
 {% if matched_series %}
-<nav class="series-banner" aria-label="系列文章导航">
+<nav class="series-banner{% if matched_series.posts.size > 5 %} is-dense{% endif %}" aria-label="系列文章导航">
   <div class="series-banner-head">
     <div class="series-banner-title">
       <span>{{ matched_series.short_title }}</span>
       <span class="series-step-pill">第 {{ current_idx }} / {{ matched_series.posts | size }} 篇</span>
     </div>
     <div class="series-banner-links">
-      {% if matched_series.source_url %}
-      <a href="{{ matched_series.source_url }}" target="_blank" rel="noopener">{{ matched_series.source_label }}</a>
+      {% if prev_item %}
+      <a href="{{ prev_item.url | relative_url }}" title="{{ prev_item.title }}">← 上一篇</a>
+      {% endif %}
+      {% if next_item %}
+      <a href="{{ next_item.url | relative_url }}" title="{{ next_item.title }}">下一篇 →</a>
       {% endif %}
       {% if matched_series.overview_url and matched_series.overview_url != matched_series.posts.first.url %}
       <a href="{{ matched_series.overview_url | relative_url }}">系列导读</a>
       {% endif %}
       {% if matched_series.evidence_url %}
       <a href="{{ matched_series.evidence_url | relative_url }}">{{ matched_series.evidence_label }}</a>
+      {% endif %}
+      {% if matched_series.source_url %}
+      <a href="{{ matched_series.source_url }}" target="_blank" rel="noopener">{{ matched_series.source_label }}</a>
       {% endif %}
     </div>
   </div>

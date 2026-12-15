@@ -11,8 +11,6 @@ math: true
 last_modified_at: 2026-12-15
 ---
 
-[总目录](/scala-series/) · [01. 哲学与语法演进](/2026/12/15/scala-1-philosophy-and-syntax/) · [02. ADT 与模式匹配](/2026/12/15/scala-2-adt-and-pattern-matching/) · [03. 函数式与集合](/2026/12/15/scala-3-fp-and-collections/) · [04. 类型系统深潜](/2026/12/15/scala-4-type-system-and-variance/) · [05. implicit 到 given/using](/2026/12/15/scala-5-implicits-to-given-using/) · [06. 并发、宏与迁移](/2026/12/15/scala-6-concurrency-macros-migration/) · [Pekko 原理专栏](/pekko-internals-series/)
-
 **Scala（Scalable Language，可扩展语言）**由洛桑联邦理工学院（EPFL）的 Martin Odersky 教授于 2004 年推出。从 Apache Spark、Apache Kafka 到 Apache Pekko，JVM 大数据与分布式系统的半壁江山都用 Scala 写就。而 **Scala 3（代号 Dotty）** 则是这门语言历时十年的彻底重写——它不是一次小版本补丁，而是把语言建立在了全新的数学基础之上。
 
 第一篇先讲透 Scala 的三大核心设计哲学，再带你逐项对照 **Scala 2.13 与 Scala 3** 在语法、入口、顶层组织与编译器底层（**DOT + TASTy**）上的关键差异。

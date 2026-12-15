@@ -1,15 +1,17 @@
 - id: pekko-cdc
+  track: cdc
+  track_label: "CDC 与数据库"
   title: "从共享捕获到表级分片：Pekko CDC 内核设计与源码剖析"
-  short_title: "Pekko CDC 内核剖析系列"
-  badge: "5 篇 + 实机验证档案"
-  baseline: "pekko-reference @ a6888c8 · Pekko 1.1.3 · Debezium 3.6"
+  short_title: "Pekko CDC 内核剖析"
+  badge: "5 篇 + 验证档案"
+  baseline: "pekko-reference @ a6888c8 · Pekko 1.1.3"
   source_label: "源码 a6888c8"
   source_url: "https://github.com/Xuxiaotuan/pekko-reference/tree/a6888c8"
   featured: true
   overview_url: "/pekko-cdc-series/"
   evidence_url: "/pekko-cdc-series/verification/"
-  evidence_label: "独立验证档案"
-  summary: "深入拆解单源共享捕获、五模块无环存储架构、pekko-wal 零外部元库日志、Artery 二进制直推、D/L/J/T 崩溃恢复与无锁快照转流，并以万表冷唤醒及等资源压测对照 Flink CDC 3.6。"
+  evidence_label: "验证档案"
+  summary: "深入拆解单源共享捕获、五模块无环存储架构、pekko-wal 零外部元库日志、Artery 二进制直推与无锁快照转流，并以万表冷唤醒及等资源压测对照 Flink CDC 3.6。"
   posts:
     - label: "（一）执行模型与资源边界"
       title: "Pekko CDC 内核剖析（一）：从连接绑定到分片解耦——多表常驻 CDC 的执行模型与资源边界"
@@ -28,17 +30,19 @@
       url: "/2026/10/18/pekko-cdc-5-flink-comparison/"
 
 - id: paimon-storage
+  track: lakehouse
+  track_label: "湖仓与架构"
   title: "Apache Paimon 存储内核解析：对象存储、LSM 演进与并发边界"
-  short_title: "Paimon 存储内核解析系列"
-  badge: "5 篇 + 实机验证档案"
+  short_title: "Paimon 存储内核解析"
+  badge: "5 篇 + 验证档案"
   baseline: "Paimon 1.2.0 · RustFS 1.0 · Pekko"
   source_label: "源码 release-1.2.0"
   source_url: "https://github.com/apache/paimon/tree/release-1.2.0"
   featured: true
   overview_url: "/paimon-storage-series/"
   evidence_url: "/paimon-storage-series/verification/"
-  evidence_label: "独立验证档案"
-  summary: "基于 RustFS 对象存储、MySQL JdbcCatalog 与自研 pekko-query-server 实机实验，拆解不可变 Snapshot 发布、Deletion Vectors 位图、lookup Changelog、OCC 冲突矩阵与慢查询生命周期安全门。"
+  evidence_label: "验证档案"
+  summary: "基于 RustFS 对象存储、MySQL JdbcCatalog 与自研 pekko-query-server 实机实验，拆解不可变 Snapshot 发布、Deletion Vectors 位图、lookup Changelog 与 OCC 冲突矩阵。"
   posts:
     - label: "（一）Snapshot 原子性与锁"
       title: "Paimon 存储内核（一）：对象存储没有原子 rename，如何发布不可变 Snapshot？"
@@ -56,17 +60,73 @@
       title: "Paimon 存储内核（五）：慢查询读到一半快照被 Expire 了怎么办？生命周期安全门与孤儿清理"
       url: "/2026/12/05/paimon-storage-5-lifecycle-orphan-clean/"
 
+- id: mysql-internals
+  track: cdc
+  track_label: "CDC 与数据库"
+  title: "MySQL InnoDB 与 Binlog 复制内核精讲"
+  short_title: "MySQL 复制内核精讲"
+  badge: "5 篇底座精讲"
+  baseline: "MySQL 8.0 · InnoDB · Binlog ROW"
+  featured: true
+  overview_url: "/mysql-internals-series/"
+  summary: "打通 CDC 上游数据库内核底座：拆解 InnoDB MVCC 与 ReadView 一致性快照、Redo/Binlog 内部 2PC 与 Group Commit、Binlog ROW 线协议抓包、GTID 演算与 Online DDL 深坑。"
+  posts:
+    - label: "（一）MVCC 与一致性快照"
+      title: "MySQL 复制内核精讲（一）：InnoDB MVCC、Undo 版本链与 Repeatable Read 一致性快照真相"
+      url: "/2026/12/15/mysql-internals-1-innodb-mvcc-readview/"
+    - label: "（二）Redo/Binlog 内部 2PC"
+      title: "MySQL 复制内核精讲（二）：Redo Log、Binlog 与内部两阶段提交（2PC）——Crash-Safe 与 Group Commit 解剖"
+      url: "/2026/12/15/mysql-internals-2-redo-binlog-two-phase-commit/"
+    - label: "（三）Binlog ROW 线协议"
+      title: "MySQL 复制内核精讲（三）：Binlog ROW 线协议拆包——Event 结构、行镜像与 Debezium 流式解码"
+      url: "/2026/12/15/mysql-internals-3-binlog-row-protocol-debezium/"
+    - label: "（四）GTID 切换与锁排障"
+      title: "MySQL 复制内核精讲（四）：GTID 集合演算、主从切换边界与 InnoDB 锁体系排障"
+      url: "/2026/12/15/mysql-internals-4-gtid-failover-and-locks/"
+    - label: "（五）Online DDL 与 CDC 深坑"
+      title: "MySQL 复制内核精讲（五）：Online DDL 底层演进与生产级 CDC 十大隐蔽深坑"
+      url: "/2026/12/15/mysql-internals-5-online-ddl-and-cdc-traps/"
+
+- id: distributed-systems
+  track: lakehouse
+  track_label: "湖仓与架构"
+  title: "分布式数据系统一致性、容错与压测工程"
+  short_title: "分布式数据系统工程"
+  badge: "5 篇架构总纲"
+  baseline: "Barrier · 因果序 · OCC · Z-Set · K8s"
+  featured: true
+  overview_url: "/distributed-systems-series/"
+  summary: "横向贯通 Flink、Pekko CDC 与 Paimon 的底层方法论：剖析一致性工程光谱、CommitUnknown 与 Z-Set 幂等折叠、排队论背压与三级 QoS、公平压测火焰图与 K8s 混沌高可用。"
+  posts:
+    - label: "（一）一致性工程光谱"
+      title: "分布式数据系统工程（一）：一致性的工程光谱——全局 Barrier、局部因果序、OCC 与事务 Outbox"
+      url: "/2026/12/15/dist-sys-1-consistency-spectrum/"
+    - label: "（二）精准一次与幂等折叠"
+      title: "分布式数据系统工程（二）：精准一次（Exactly-Once）的数学与工程真相——2PC、CommitUnknown 与 Z-Set 幂等折叠"
+      url: "/2026/12/15/dist-sys-2-exactly-once-and-idempotency/"
+    - label: "（三）背压、流控与雪崩治理"
+      title: "分布式数据系统工程（三）：背压、流控与雪崩治理——排队论、连接池饥饿、空轮询风暴与三级 QoS"
+      url: "/2026/12/15/dist-sys-3-backpressure-qos-and-overload/"
+    - label: "（四）公平压测与性能剖面"
+      title: "分布式数据系统工程（四）：分布式压测与性能剖面方法论——等资源公平对比、协调遗漏与火焰图定位"
+      url: "/2026/12/15/dist-sys-4-benchmarking-and-profiling/"
+    - label: "（五）K8s 混沌与高可用"
+      title: "分布式数据系统工程（五）：K8s 有状态分布式系统高可用与混沌演练——脑裂裁决、故障接管与零丢数发布"
+      url: "/2026/12/15/dist-sys-5-k8s-stateful-chaos-and-ha/"
+
 - id: flink-cdc
+  track: cdc
+  track_label: "CDC 与数据库"
   title: "Flink CDC 深入解析：算法、恢复与端到端边界"
-  short_title: "Flink CDC 深入解析系列"
-  badge: "6 篇 + 公开实验包"
+  short_title: "Flink CDC 深入解析"
+  badge: "6 篇 + 实验包"
   baseline: "flink-cdc @ 045e8da · Paimon 2.0"
   source_label: "源码 045e8da"
   source_url: "https://github.com/apache/flink-cdc/tree/045e8da45df4b1017849b04e2d8bfe8f0ed7936d"
-  featured: true
+  featured: false
   overview_url: "/flink-cdc-series/"
   evidence_url: "/flink-cdc-series/#公开材料怎样使用"
-  evidence_label: "实验与公开材料"
+  evidence_label: "实验材料"
   summary: "沿 DBLog 论文、固定提交源码与 MiniCluster + Paimon 真实故障实验，回答一致性边界、增量快照水位回填、Source 状态机、Checkpoint 恢复与 Schema 演进。"
   posts:
     - label: "（一）一致性边界"
@@ -88,64 +148,16 @@
       title: "Flink CDC 深入解析（五）：从 MySQL 到 Paimon 的提交与恢复"
       url: "/2026/10/18/flink-cdc-5-paimon-commit/"
 
-- id: mysql-internals
-  title: "MySQL InnoDB 与 Binlog 复制内核精讲"
-  short_title: "MySQL 复制内核精讲系列"
-  badge: "5 篇底座精讲"
-  baseline: "MySQL 8.0 · InnoDB · Binlog ROW · Debezium"
-  featured: true
-  overview_url: "/mysql-internals-series/"
-  summary: "打通 CDC 上游数据库内核底座：拆解 InnoDB MVCC 与 ReadView 一致性快照、Redo/Binlog 内部 2PC 与 Group Commit、Binlog ROW 线协议抓包、GTID 集合演算与锁排障、Online DDL 与十大生产深坑。"
-  posts:
-    - label: "（一）MVCC 与一致性快照"
-      title: "MySQL 复制内核精讲（一）：InnoDB MVCC、Undo 版本链与 Repeatable Read 一致性快照真相"
-      url: "/2026/12/15/mysql-internals-1-innodb-mvcc-readview/"
-    - label: "（二）Redo/Binlog 内部 2PC"
-      title: "MySQL 复制内核精讲（二）：Redo Log、Binlog 与内部两阶段提交（2PC）——Crash-Safe 与 Group Commit 解剖"
-      url: "/2026/12/15/mysql-internals-2-redo-binlog-two-phase-commit/"
-    - label: "（三）Binlog ROW 线协议"
-      title: "MySQL 复制内核精讲（三）：Binlog ROW 线协议拆包——Event 结构、行镜像与 Debezium 流式解码"
-      url: "/2026/12/15/mysql-internals-3-binlog-row-protocol-debezium/"
-    - label: "（四）GTID 切换与锁排障"
-      title: "MySQL 复制内核精讲（四）：GTID 集合演算、主从切换边界与 InnoDB 锁体系排障"
-      url: "/2026/12/15/mysql-internals-4-gtid-failover-and-locks/"
-    - label: "（五）Online DDL 与 CDC 深坑"
-      title: "MySQL 复制内核精讲（五）：Online DDL 底层演进与生产级 CDC 十大隐蔽深坑"
-      url: "/2026/12/15/mysql-internals-5-online-ddl-and-cdc-traps/"
-
-- id: distributed-systems
-  title: "分布式数据系统一致性、容错与压测工程"
-  short_title: "分布式数据系统工程系列"
-  badge: "5 篇架构总纲"
-  baseline: "Barrier / 因果序 / OCC / Z-Set / K8s Chaos"
-  featured: true
-  overview_url: "/distributed-systems-series/"
-  summary: "横向贯通 Flink、Pekko CDC 与 Paimon 的底层方法论：剖析一致性工程光谱、CommitUnknown 与 Z-Set 幂等折叠、排队论背压与三级 QoS、等资源公平压测与火焰图、K8s 脑裂裁决与混沌验证。"
-  posts:
-    - label: "（一）一致性工程光谱"
-      title: "分布式数据系统工程（一）：一致性的工程光谱——全局 Barrier、局部因果序、OCC 与事务 Outbox"
-      url: "/2026/12/15/dist-sys-1-consistency-spectrum/"
-    - label: "（二）精准一次与幂等折叠"
-      title: "分布式数据系统工程（二）：精准一次（Exactly-Once）的数学与工程真相——2PC、CommitUnknown 与 Z-Set 幂等折叠"
-      url: "/2026/12/15/dist-sys-2-exactly-once-and-idempotency/"
-    - label: "（三）背压、流控与雪崩治理"
-      title: "分布式数据系统工程（三）：背压、流控与雪崩治理——排队论、连接池饥饿、空轮询风暴与三级 QoS"
-      url: "/2026/12/15/dist-sys-3-backpressure-qos-and-overload/"
-    - label: "（四）公平压测与性能剖面"
-      title: "分布式数据系统工程（四）：分布式压测与性能剖面方法论——等资源公平对比、协调遗漏与火焰图定位"
-      url: "/2026/12/15/dist-sys-4-benchmarking-and-profiling/"
-    - label: "（五）K8s 混沌与高可用"
-      title: "分布式数据系统工程（五）：K8s 有状态分布式系统高可用与混沌演练——脑裂裁决、故障接管与零丢数发布"
-      url: "/2026/12/15/dist-sys-5-k8s-stateful-chaos-and-ha/"
-
 - id: iceberg-storage
+  track: lakehouse
+  track_label: "湖仓与架构"
   title: "Apache Iceberg 内核剖析与 Paimon 架构对决"
-  short_title: "Iceberg 内核与 Paimon 对决"
+  short_title: "Iceberg 内核与对决"
   badge: "5 篇湖仓精讲"
-  baseline: "Iceberg Spec V2/V3 · Puffin DV · Paimon 对比"
-  featured: true
+  baseline: "Iceberg V2/V3 · Puffin DV · Paimon"
+  featured: false
   overview_url: "/iceberg-series/"
-  summary: "深度拆解 Iceberg 四层元数据树与 Catalog 原子提交、隐藏分区与 Field ID Schema 演进、CoW/MoR 与 V3 Roaring Bitmap 删除向量、OCC 表维护工程，并与 Apache Paimon 进行第一性架构对决。"
+  summary: "深度拆解 Iceberg 四层元数据树与 Catalog 原子提交、隐藏分区与 Field ID Schema 演进、CoW/MoR 与 V3 Roaring Bitmap 删除向量、OCC 表维护工程，并与 Paimon 第一性对决。"
   posts:
     - label: "（一）元数据树与 Catalog"
       title: "Apache Iceberg 内核剖析（一）：四层元数据树与 Catalog 原子指针——彻底告别 Hive 目录扫描"
@@ -164,6 +176,8 @@
       url: "/2026/12/15/iceberg-5-iceberg-vs-paimon-architecture/"
 
 - id: pekko-internals
+  track: runtime
+  track_label: "Scala / Pekko / ZIO"
   title: "Apache Pekko 原理与架构精讲（八篇全集）"
   short_title: "Apache Pekko 原理精讲"
   badge: "8 篇原理精讲"
@@ -171,9 +185,8 @@
   source_label: "文档源码"
   source_url: "https://github.com/Xuxiaotuan/pekko-reference/blob/a6888c8/docs/zh/pekko-internals/README.md"
   featured: false
-  compact: true
   overview_url: "/pekko-internals-series/"
-  summary: "系统拆解 Apache Pekko 1.1 核心原理与底层协议：Actor 哲学、Typed 运行时与监管树、七大交互模式、Artery 多通道零拷贝序列化、Cluster Gossip/Phi Accrual/SBR 防脑裂、Sharding/CRDT、Persistence/CQRS 与 Streams/HTTP 调优。"
+  summary: "系统拆解 Apache Pekko 1.1 核心原理与底层协议：Actor 哲学、Typed 运行时与监管树、七大交互模式、Artery 零拷贝序列化、Cluster Gossip/SBR、Sharding/CRDT 与 Streams 调优。"
   posts:
     - label: "（一）Actor 模型与哲学"
       title: "Apache Pekko 原理与架构精讲（一）：Actor 模型与响应式哲学——为什么高并发系统需要 Apache Pekko？"
@@ -201,6 +214,8 @@
       url: "/2026/12/15/pekko-internals-8-streams-http-tuning/"
 
 - id: pekko-practice
+  track: runtime
+  track_label: "Scala / Pekko / ZIO"
   title: "用生产级 CDC 项目学透 Apache Pekko（五篇实战教材）"
   short_title: "Apache Pekko 源码实战"
   badge: "5 篇源码实战"
@@ -208,9 +223,8 @@
   source_label: "实战源码"
   source_url: "https://github.com/Xuxiaotuan/pekko-reference/blob/a6888c8/docs/zh/pekko-guide/README.md"
   featured: false
-  compact: true
   overview_url: "/pekko-practice-series/"
-  summary: "以生产级分布式 MySQL CDC 引擎 pekko-reference 为活教材，逐章对照真实 Scala 源码与 sbt testOnly 演练，掌握 Typed Actor、Cluster DData、Sharding 万表钝化、DurableState 持久化与 Artery 二进制定制协议。"
+  summary: "以生产级分布式 MySQL CDC 引擎 pekko-reference 为活教材，逐章对照真实 Scala 源码与 sbt testOnly 演练，掌握 Typed Actor、DData、Sharding 万表钝化与 DurableState。"
   posts:
     - label: "（一）Typed Actor 范式"
       title: "Apache Pekko 实战（一）：Pekko Typed 响应式编程范式——告别锁、线程泄露与阻塞 Dispatcher"
@@ -229,6 +243,8 @@
       url: "/2026/12/15/pekko-practice-5-streams-artery-testing/"
 
 - id: scala-guide
+  track: runtime
+  track_label: "Scala / Pekko / ZIO"
   title: "Scala 2.13 与 Scala 3 深度精讲（六篇全集）"
   short_title: "Scala 2/3 深度精讲"
   badge: "6 篇语言精讲"
@@ -236,9 +252,8 @@
   source_label: "文档源码"
   source_url: "https://github.com/Xuxiaotuan/pekko-reference/blob/a6888c8/docs/zh/scala-guide/README.md"
   featured: false
-  compact: true
   overview_url: "/scala-series/"
-  summary: "逐项并排对照 Scala 2.13 与 Scala 3 底层变革：OOP+FP 哲学与 DOT/TASTy、enum/Union/Opaque Type、函数式集合与上下文函数、型变与 Match Types、implicit 到 given/using/extension/derives、Quoted 宏与双向二进制迁移。"
+  summary: "逐项并排对照 Scala 2.13 与 Scala 3 底层变革：DOT/TASTy、enum/Union/Opaque Type、函数式集合与上下文函数、型变与 Match Types、given/using/derives 及 Quoted 宏迁移。"
   posts:
     - label: "（一）哲学与语法演进"
       title: "Scala 深度精讲（一）：语言哲学与语法演进——从 Scala 2.13 到 Scala 3 的底层变革"
@@ -260,14 +275,15 @@
       url: "/2026/12/15/scala-6-concurrency-macros-migration/"
 
 - id: zio-guide
+  track: runtime
+  track_label: "Scala / Pekko / ZIO"
   title: "ZIO 2 原理与函数式并发工程精讲（六篇全集）"
   short_title: "ZIO 2 原理与并发精讲"
   badge: "6 篇原理精讲"
-  baseline: "Scala 3 · ZIO 2.1.x · Fiber / STM / ZStream"
+  baseline: "Scala 3 · ZIO 2.1.x · Fiber / STM"
   featured: false
-  compact: true
   overview_url: "/zio-series/"
-  summary: "系统讲解 ZIO 2 函数式效应内核：ZIO[R, E, A] 与 Cause 错误树、Fiber 纤程调度与结构化并发、ZLayer 编译期依赖图与 Scope 资源管理、无锁并发原语与 STM 事务内存、ZStream 拉模式流，以及 Pekko vs ZIO 架构终极选型。"
+  summary: "系统讲解 ZIO 2 函数式效应内核：ZIO[R, E, A] 与 Cause 错误树、Fiber 纤程调度与结构化并发、ZLayer 编译期依赖图、STM 事务内存、ZStream 背压流及 Pekko vs ZIO 架构选型。"
   posts:
     - label: "（一）Effect 与错误模型"
       title: "ZIO 2 精讲（一）：Effect System 哲学与 ZIO[R, E, A]——为什么函数式效应能根治异常与副作用失控？"
@@ -289,12 +305,13 @@
       url: "/2026/12/15/zio-6-pekko-vs-zio-architecture-decision/"
 
 - id: zio-flink
+  track: runtime
+  track_label: "Scala / Pekko / ZIO"
   title: "ZIO 与 Flink 控制面：多副本协调与恢复验证"
-  short_title: "ZIO 与 Flink 控制面系列"
+  short_title: "ZIO 与 Flink 控制面"
   badge: "3 篇实战"
   baseline: "Scala 3.3.5 · ZIO 2.1.11"
   featured: false
-  compact: true
   overview_url: "/2026/10/14/zio-flink-control-plane-1/"
   summary: "从控制面职责划分、ZLayer/Scope/ZStream 源码走读，到多副本租约锁与一次真实 Savepoint 恢复验收。"
   posts:
@@ -309,12 +326,13 @@
       url: "/2026/10/14/zio-flink-control-plane-3/"
 
 - id: flink-lineage
+  track: cdc
+  track_label: "CDC 与数据库"
   title: "Flink 原生字段血缘：从 RelNode 到 OpenLineage"
-  short_title: "Flink 字段血缘系列"
+  short_title: "Flink 原生字段血缘"
   badge: "3 篇实战"
   baseline: "Flink Planner · OpenLineage"
   featured: false
-  compact: true
   overview_url: "/2026/09/25/01-flink-column-lineage-background/"
   summary: "在 Flink Planner 规划与提交链路提取字段级依赖并交付远端 listener，横向对比独立解析服务与 Dinky 方案。"
   posts:
@@ -329,12 +347,13 @@
       url: "/2026/09/25/03-flink-column-lineage-comparison/"
 
 - id: seatunnel-spark
+  track: cdc
+  track_label: "CDC 与数据库"
   title: "SeaTunnel Spark 适配器源码深度解析"
-  short_title: "SeaTunnel Spark 源码系列"
+  short_title: "SeaTunnel Spark 源码"
   badge: "6 篇源码"
   baseline: "Apache SeaTunnel · Spark"
   featured: false
-  compact: false
   overview_url: "/2025/07/20/seatunnel-spark-sourcecode/"
   summary: "系统拆解 SeaTunnel 在 Spark 引擎上的启动入口、数据源适配层、执行引擎黑盒、状态容错、性能调优与自定义插件扩展。"
   posts:

@@ -11,8 +11,6 @@ math: true
 last_modified_at: 2026-12-15
 ---
 
-[系列总目录](/distributed-systems-series/) · [01. 一致性光谱](/2026/12/15/dist-sys-1-consistency-spectrum/) · [02. 精准一次真相](/2026/12/15/dist-sys-2-exactly-once-and-idempotency/) · [03. 背压与雪崩治理](/2026/12/15/dist-sys-3-backpressure-qos-and-overload/) · [04. 压测与火焰图](/2026/12/15/dist-sys-4-benchmarking-and-profiling/) · [05. K8s 高可用与混沌](/2026/12/15/dist-sys-5-k8s-stateful-chaos-and-ha/) · 关联专栏：[Pekko CDC](/pekko-cdc-series/) · [Flink CDC](/flink-cdc-series/) · [Paimon 存储](/paimon-storage-series/)
-
 分布式架构评审中最容易陷入鸡同鸭讲的场景，莫过于各方都在喊“强一致”，但数据库团队说的是 **Strict Serializability**，共识团队说的是 **Linearizability**，流计算团队说的是 **Checkpoint 一致割集**，而业务真正要的只是“订单支付成功后，下游库存与对账表最终不丢不错”。
 
 一致性在工程世界从来不是“强/弱”的二元开关，而是一条**用协调成本换取异常消除范围的连续光谱**。本文从理论模型出发，逐一解剖四大主流工程协议，讲清它们在吞吐、跨表原子性、单表隔离与恢复半径上的本质取舍。

@@ -11,8 +11,6 @@ math: true
 last_modified_at: 2026-12-15
 ---
 
-[总目录](/scala-series/) · [01. 哲学与语法演进](/2026/12/15/scala-1-philosophy-and-syntax/) · [02. ADT 与模式匹配](/2026/12/15/scala-2-adt-and-pattern-matching/) · [03. 函数式与集合](/2026/12/15/scala-3-fp-and-collections/) · [04. 类型系统深潜](/2026/12/15/scala-4-type-system-and-variance/) · [05. implicit 到 given/using](/2026/12/15/scala-5-implicits-to-given-using/) · [06. 并发、宏与迁移](/2026/12/15/scala-6-concurrency-macros-migration/) · [Pekko 原理专栏](/pekko-internals-series/)
-
 写好 Scala 的第一秘诀是：**“让非法状态在类型系统中根本无法被构造出来（Make Illegal States Unrepresentable）”**。
 
 达成这个目标的核心武器就是 **代数数据类型（ADT, Algebraic Data Types）** 与 **编译器穷尽检查的模式匹配（Exhaustive Pattern Matching）**。这一篇深度剖析 ADT 建模方法，并重点对照 **Scala 3 带来的四大革命性新类型：`enum`、Union Type (`A | B`)、Intersection Type (`A & B`) 与零装箱 `opaque type`**。

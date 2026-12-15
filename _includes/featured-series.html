@@ -1,26 +1,53 @@
+{% assign total_series_posts = 0 %}
+{% assign featured_count = 0 %}
+{% assign cdc_count = 0 %}
+{% assign runtime_count = 0 %}
+{% assign lakehouse_count = 0 %}
+{% for s in site.data.series %}
+  {% assign total_series_posts = total_series_posts | plus: s.posts.size %}
+  {% if s.featured %}{% assign featured_count = featured_count | plus: 1 %}{% endif %}
+  {% if s.track == 'cdc' %}{% assign cdc_count = cdc_count | plus: 1 %}{% endif %}
+  {% if s.track == 'runtime' %}{% assign runtime_count = runtime_count | plus: 1 %}{% endif %}
+  {% if s.track == 'lakehouse' %}{% assign lakehouse_count = lakehouse_count | plus: 1 %}{% endif %}
+{% endfor %}
+
 <div class="featured-series-section" id="featured-series">
   <div class="section-heading-row">
-    <h2 class="section-heading-title">精选系列专栏</h2>
-    <a class="section-heading-link" href="{{ '/series/' | relative_url }}">查看全部 {{ site.data.series | size }} 个系列 →</a>
+    <h2 class="section-heading-title">技术专栏</h2>
+    <a class="section-heading-link" href="{{ '/series/' | relative_url }}">全部 {{ site.data.series | size }} 个专栏 · {{ total_series_posts }} 篇 →</a>
   </div>
 
-  <div class="series-spotlight-grid">
+  <div class="series-tabs" role="tablist" aria-label="按主题筛选技术专栏">
+    <button type="button" class="series-tab is-active" role="tab" aria-selected="true" data-home-track="featured">
+      精选推荐 <span class="series-tab-count">{{ featured_count }}</span>
+    </button>
+    <button type="button" class="series-tab" role="tab" aria-selected="false" data-home-track="cdc">
+      CDC 与数据库 <span class="series-tab-count">{{ cdc_count }}</span>
+    </button>
+    <button type="button" class="series-tab" role="tab" aria-selected="false" data-home-track="runtime">
+      Scala / Pekko / ZIO <span class="series-tab-count">{{ runtime_count }}</span>
+    </button>
+    <button type="button" class="series-tab" role="tab" aria-selected="false" data-home-track="lakehouse">
+      湖仓与架构 <span class="series-tab-count">{{ lakehouse_count }}</span>
+    </button>
+  </div>
+
+  <div class="series-spotlight-grid" id="home-series-grid">
     {% for s in site.data.series %}
-    {% if s.featured %}
-    <div class="series-card">
+    <div class="series-card{% unless s.featured %} is-hidden{% endunless %}" data-track="{{ s.track }}" data-featured="{% if s.featured %}true{% else %}false{% endif %}">
       <div>
         <div class="series-card-eyebrow">
           <span class="series-badge">{{ s.badge }}</span>
-          {% if s.baseline %}<span>{{ s.baseline }}</span>{% endif %}
+          {% if s.track_label %}<span class="series-track-tag">{{ s.track_label }}</span>{% endif %}
         </div>
         <h3 class="series-card-title">
-          <a href="{{ s.overview_url | relative_url }}">{{ s.title }}</a>
+          <a href="{{ s.overview_url | relative_url }}">{{ s.short_title | default: s.title }}</a>
         </h3>
         <p class="series-card-desc">{{ s.summary }}</p>
       </div>
       <div class="series-card-actions">
         <a href="{{ s.overview_url | relative_url }}">系列导读 →</a>
-        {% if s.posts.first %}
+        {% if s.posts.first and s.overview_url != s.posts.first.url %}
         <a href="{{ s.posts.first.url | relative_url }}">从第 1 篇读起</a>
         {% endif %}
         {% if s.evidence_url %}
@@ -28,18 +55,6 @@
         {% endif %}
       </div>
     </div>
-    {% endif %}
-    {% endfor %}
-  </div>
-
-  <div class="series-compact-grid">
-    {% for s in site.data.series %}
-    {% if s.compact %}
-    <a class="series-compact-item" href="{{ s.overview_url | relative_url }}">
-      <span class="series-compact-title">{{ s.short_title }}</span>
-      <span class="series-compact-meta">{{ s.badge }} →</span>
-    </a>
-    {% endif %}
     {% endfor %}
   </div>
 </div>

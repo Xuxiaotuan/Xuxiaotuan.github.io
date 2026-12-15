@@ -11,8 +11,6 @@ math: true
 last_modified_at: 2026-12-15
 ---
 
-[总目录](/scala-series/) · [01. 哲学与语法演进](/2026/12/15/scala-1-philosophy-and-syntax/) · [02. ADT 与模式匹配](/2026/12/15/scala-2-adt-and-pattern-matching/) · [03. 函数式与集合](/2026/12/15/scala-3-fp-and-collections/) · [04. 类型系统深潜](/2026/12/15/scala-4-type-system-and-variance/) · [05. implicit 到 given/using](/2026/12/15/scala-5-implicits-to-given-using/) · [06. 并发、宏与迁移](/2026/12/15/scala-6-concurrency-macros-migration/) · [Pekko 原理专栏](/pekko-internals-series/)
-
 很多人说 Scala 的学习曲线陡峭，80% 指的就是它的**类型系统**——但恰恰也是这套类型系统，让 Apache Pekko Typed 能在编译期锁死异步消息类型、让 Spark/ZIO/Cats 能在编译期证明副作用与并发约束。
 
 这一篇用最直白的工程直觉拆解 **型变（`+A / -A`）、上下界、路径依赖类型**，并重点展示 **Scala 3 扫清 Scala 2 历史怪胎的四大类型升级：原生 Type Lambda、Trait 参数、Match Types 与 `open` 类修饰符**。

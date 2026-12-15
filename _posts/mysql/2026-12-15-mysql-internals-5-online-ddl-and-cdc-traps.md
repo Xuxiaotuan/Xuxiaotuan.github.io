@@ -11,8 +11,6 @@ math: true
 last_modified_at: 2026-12-15
 ---
 
-[MySQL 专栏总目录](/mysql-internals-series/) · [01. MVCC 与 ReadView](/2026/12/15/mysql-internals-1-innodb-mvcc-readview/) · [02. Redo/Binlog 与 2PC](/2026/12/15/mysql-internals-2-redo-binlog-two-phase-commit/) · [03. Binlog ROW 协议与 Debezium](/2026/12/15/mysql-internals-3-binlog-row-protocol-debezium/) · [04. GTID 演算与锁体系](/2026/12/15/mysql-internals-4-gtid-failover-and-locks/) · [05. Online DDL 与 CDC 十大深坑](/2026/12/15/mysql-internals-5-online-ddl-and-cdc-traps/) · [Pekko CDC 内核](/pekko-cdc-series/) · [Flink CDC 专栏](/flink-cdc-series/)
-
 前四篇我们把 InnoDB MVCC、2PC 刷盘、Binlog ROW 线协议和 GTID/锁机制彻底打通。但在真实生产环境里，**让实时同步链路深夜告警甚至彻底罢工的元凶，80% 都不是普通 CRUD，而是 Online DDL 与各种隐蔽边界陷阱**。作为专栏收官篇，本文先掀开 MySQL 三代 Online DDL 与影子表工具的底牌，再奉上一份用真金白银换来的**生产级 CDC 十大隐蔽深坑复盘与参数核对清单**。
 
 ---

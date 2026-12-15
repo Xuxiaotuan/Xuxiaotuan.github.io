@@ -11,8 +11,6 @@ math: true
 last_modified_at: 2026-12-15
 ---
 
-[原理总目录](/pekko-internals-series/) · [01. Actor 哲学](/2026/12/15/pekko-internals-1-actor-model/) · [02. Typed 内核](/2026/12/15/pekko-internals-2-typed-runtime/) · [03. 交互模式](/2026/12/15/pekko-internals-3-interaction-patterns/) · [04. Artery 与序列化](/2026/12/15/pekko-internals-4-artery-serialization/) · [05. Cluster 与 SBR](/2026/12/15/pekko-internals-5-cluster-gossip-sbr/) · [06. Sharding 与 CRDT](/2026/12/15/pekko-internals-6-sharding-crdt/) · [07. Persistence 与 CQRS](/2026/12/15/pekko-internals-7-persistence-cqrs/) · [08. Streams 与调优](/2026/12/15/pekko-internals-8-streams-http-tuning/) · [Pekko 实战专栏](/pekko-practice-series/)
-
 有了第五篇的 Pekko Cluster 成员管理与防脑裂底座之后，Pekko 在其上提供了四套几乎开箱即用的**分布式有状态架构模式**：
 1. **Cluster Sharding**：把百万级业务实体（订单、设备、同步表）透明分片分布到整个集群；
 2. **Cluster Singleton**：在全集群保证某个协调者“最多只有 1 个实例”；

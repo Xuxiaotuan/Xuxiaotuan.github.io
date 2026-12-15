@@ -11,8 +11,6 @@ math: true
 last_modified_at: 2026-12-15
 ---
 
-[专栏总目录](/iceberg-series/) · [01. 四层元数据与 Catalog](/2026/12/15/iceberg-1-metadata-tree-and-catalog/) · [02. 隐藏分区与 Schema 演进](/2026/12/15/iceberg-2-hidden-partitioning-and-schema-evolution/) · [03. CoW/MoR 与 V3 DV](/2026/12/15/iceberg-3-cow-mor-and-deletion-vectors/) · [04. OCC 事务与表维护](/2026/12/15/iceberg-4-occ-transactions-and-maintenance/) · [05. Iceberg vs Paimon 对决](/2026/12/15/iceberg-5-iceberg-vs-paimon-architecture/) · [Paimon 存储内核](/paimon-storage-series/) · [Pekko CDC 专栏](/pekko-cdc-series/)
-
 在 Netflix 2017 年内部孵化 Apache Iceberg 之前，大数据生态几乎完全建立在 **Apache Hive 表格式** 的隐式契约之上：表即目录，分区即子目录，目录里此刻存在的所有文件就是这张表的全量数据。这套在本地 HDFS 时代运转良好的抽象，一旦搬到 **S3 / OSS / GCS 对象存储** 与万级分区规模下，便暴露出无法修补的结构性缺陷。
 
 本篇从对象存储的底层语义出发，彻底拆解 Iceberg 用以终结 Hive 时代的核心设计：**四层不可变元数据树（Immutable Metadata Tree）** 与 **Catalog 原子指针交换（Atomic Swap）**。

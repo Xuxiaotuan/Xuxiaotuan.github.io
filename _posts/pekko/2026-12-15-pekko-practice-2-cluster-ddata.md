@@ -11,8 +11,6 @@ math: true
 last_modified_at: 2026-12-15
 ---
 
-[教材目录](/pekko-practice-series/) · [第一篇：Typed Actor 范式](/2026/12/15/pekko-practice-1-typed-actor/) · [第二篇：Cluster 与 DData CRDT](/2026/12/15/pekko-practice-2-cluster-ddata/) · [第三篇：Cluster Sharding 万级治理](/2026/12/15/pekko-practice-3-cluster-sharding/) · [第四篇：Persistence 持久化演进](/2026/12/15/pekko-practice-4-persistence/) · [第五篇：Streams、Artery 与测试](/2026/12/15/pekko-practice-5-streams-artery-testing/) · [CDC 内核专栏](/pekko-cdc-series/)
-
 单机 Actor 跑稳之后，Pekko 真正的威力在于 **Pekko Cluster**——不需要引入 ZooKeeper 或 etcd，JVM 节点之间就能靠 Gossip 协议自动组网、发现服务、选举全局单例，甚至直接同步内存里的分布式数据结构（CRDT）。
 
 但 Pekko Cluster 也不是魔法，盲目乱用 `ClusterSingleton` 或 Gossip 反而会在故障切换时慢得让人怀疑人生。这一篇结合本仓真实的 K8s 双角色集群代码，讲透 **多角色拓扑、K8s Cluster Bootstrap、`Receptionist`、`ShardedDaemonProcess`、Distributed Data (`LWWMap` / `PNCounter`)**，并复盘一条极少有人提起的架构反例：**为什么我们在高可用主备切换里亲手弃用了 Cluster Sharding + Gossip**。

@@ -11,8 +11,6 @@ math: true
 last_modified_at: 2026-12-15
 ---
 
-[专栏总目录](/iceberg-series/) · [01. 四层元数据与 Catalog](/2026/12/15/iceberg-1-metadata-tree-and-catalog/) · [02. 隐藏分区与 Schema 演进](/2026/12/15/iceberg-2-hidden-partitioning-and-schema-evolution/) · [03. CoW/MoR 与 V3 DV](/2026/12/15/iceberg-3-cow-mor-and-deletion-vectors/) · [04. OCC 事务与表维护](/2026/12/15/iceberg-4-occ-transactions-and-maintenance/) · [05. Iceberg vs Paimon 对决](/2026/12/15/iceberg-5-iceberg-vs-paimon-architecture/) · [Paimon 存储内核](/paimon-storage-series/) · [Pekko CDC 专栏](/pekko-cdc-series/)
-
 在2026年的开源湖仓一体版图里，架构师最常被问到的终极难题莫过于：**“Apache Iceberg 和 Apache Paimon 都在做对象存储上的开放表格式，到底有什么本质区别？我们公司新搭湖仓一体平台，该选 Iceberg、选 Paimon，还是两个一起用？”**
 
 很多横向对比文章只停留在“Iceberg 偏离线分析、Paimon 偏 Flink 实时”的表层标签，却没有把两者的**底层数据结构基因差异**讲透。本篇结合本专栏前四篇的 Iceberg 内核剖析，深度联动本站已验证的[《Apache Paimon 存储内核解析（5 篇）》](/paimon-storage-series/)，从第一性原理拆解两大湖仓表格式的根本取舍，并给出可直接落地的企业选型矩阵。

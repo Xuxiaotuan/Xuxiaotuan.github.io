@@ -11,8 +11,6 @@ math: true
 last_modified_at: 2026-12-15
 ---
 
-[专栏总目录](/zio-series/) · [01. Effect 与错误模型](/2026/12/15/zio-1-effect-system-and-error-model/) · [02. Fiber 与结构化并发](/2026/12/15/zio-2-fiber-runtime-and-structured-concurrency/) · [03. ZLayer 与 Scope](/2026/12/15/zio-3-zlayer-and-resource-scope/) · [04. 并发原语与 STM](/2026/12/15/zio-4-concurrent-primitives-and-stm/) · [05. ZStream 背压流](/2026/12/15/zio-5-zstream-backpressure-and-pipelines/) · [06. Pekko vs ZIO 架构决策](/2026/12/15/zio-6-pekko-vs-zio-architecture-decision/) · [Scala 深度精讲](/scala-series/) · [Pekko 原理精讲](/pekko-internals-series/)
-
 在 Java 并发编程里，一旦需要跨多个执行流共享可变状态，我们很快就会被拉入 `ReentrantLock`、`Condition`、`AtomicReference` 乃至死锁排查的泥潭。更糟的是，**传统阻塞锁会直接卡死底层 OS 线程**，彻底破坏轻量级 Fiber 的调度吞吐。ZIO 2 提供了一整套**完全非阻塞（Fiber-friendly）、可中断、可组合**的并发原语家族，尤其是它的王牌——**软件事务内存（ZSTM）**。
 
 ---

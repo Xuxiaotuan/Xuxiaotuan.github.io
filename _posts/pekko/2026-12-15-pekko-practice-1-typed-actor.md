@@ -11,8 +11,6 @@ math: true
 last_modified_at: 2026-12-15
 ---
 
-[教材目录](/pekko-practice-series/) · [第一篇：Typed Actor 范式](/2026/12/15/pekko-practice-1-typed-actor/) · [第二篇：Cluster 与 DData CRDT](/2026/12/15/pekko-practice-2-cluster-ddata/) · [第三篇：Cluster Sharding 万级治理](/2026/12/15/pekko-practice-3-cluster-sharding/) · [第四篇：Persistence 持久化演进](/2026/12/15/pekko-practice-4-persistence/) · [第五篇：Streams、Artery 与测试](/2026/12/15/pekko-practice-5-streams-artery-testing/) · [CDC 内核专栏](/pekko-cdc-series/)
-
 从传统 Java/Spring 多线程模型切到 **Apache Pekko Typed** 时，90% 的开发者会犯两个经典错误：要么把 Actor 写成带 `synchronized` 和 `var` 字段的普通 Service Bean，要么在 `Behaviors.receiveMessage` 里直接执行阻塞 I/O 或 `Await.result` 把整个集群的心跳线程饿死。
 
 这一篇我们不写玩具代码，直接拆解 `pekko-reference` 生产运行时的核心守护树与核心实体——[`TableActor.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/47b6ed1/worker/src/main/scala/cn/xuyinyin/magic/cdc/worker/stream/TableActor.scala)、[`CaptureGuardian.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/47b6ed1/capture/src/main/scala/cn/xuyinyin/magic/cdc/capture/cluster/CaptureGuardian.scala) 与 [`WorkerGuardian.scala`](https://github.com/Xuxiaotuan/pekko-reference/blob/47b6ed1/worker/src/main/scala/cn/xuyinyin/magic/cdc/worker/cluster/WorkerGuardian.scala)——一次性吃透 Pekko Typed 的六条黄金法则。

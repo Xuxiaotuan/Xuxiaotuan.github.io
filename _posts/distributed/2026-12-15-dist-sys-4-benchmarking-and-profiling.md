@@ -11,8 +11,6 @@ math: true
 last_modified_at: 2026-12-15
 ---
 
-[系列总目录](/distributed-systems-series/) · [01. 一致性光谱](/2026/12/15/dist-sys-1-consistency-spectrum/) · [02. 精准一次真相](/2026/12/15/dist-sys-2-exactly-once-and-idempotency/) · [03. 背压与雪崩治理](/2026/12/15/dist-sys-3-backpressure-qos-and-overload/) · [04. 压测与火焰图](/2026/12/15/dist-sys-4-benchmarking-and-profiling/) · [05. K8s 高可用与混沌](/2026/12/15/dist-sys-5-k8s-stateful-chaos-and-ha/) · 关联专栏：[Pekko CDC](/pekko-cdc-series/) · [Flink CDC](/flink-cdc-series/) · [Paimon 存储](/paimon-storage-series/)
-
 技术评审中最缺乏说服力的图表，莫过于“引擎 A 比标杆 B 吞吐高 5 倍、延迟低 80%”——只要追问资源配额是否对等、是否开启 `fsync`/Checkpoint、预热了几轮 JIT、P99 如何计算，90% 的基准测试都会瞬间露馅。本文拆解最隐蔽的统计学陷阱 **Coordinated Omission（协调遗漏）**，建立等资源公平压测规范，并落到 JVM 性能剖面三板斧。
 
 ---

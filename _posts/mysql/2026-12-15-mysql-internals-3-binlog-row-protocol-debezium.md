@@ -11,8 +11,6 @@ math: true
 last_modified_at: 2026-12-15
 ---
 
-[MySQL 专栏总目录](/mysql-internals-series/) · [01. MVCC 与 ReadView](/2026/12/15/mysql-internals-1-innodb-mvcc-readview/) · [02. Redo/Binlog 与 2PC](/2026/12/15/mysql-internals-2-redo-binlog-two-phase-commit/) · [03. Binlog ROW 协议与 Debezium](/2026/12/15/mysql-internals-3-binlog-row-protocol-debezium/) · [04. GTID 演算与锁体系](/2026/12/15/mysql-internals-4-gtid-failover-and-locks/) · [05. Online DDL 与 CDC 十大深坑](/2026/12/15/mysql-internals-5-online-ddl-and-cdc-traps/) · [Pekko CDC 内核](/pekko-cdc-series/) · [Flink CDC 专栏](/flink-cdc-series/)
-
 无论是 MySQL 原生从库、Canal、Maxwell，还是 Debezium / Flink CDC / [Pekko CDC](/pekko-cdc-series/)，它们接入 MySQL 增量变更的方式其实完全一致：**把自己伪装成一台普通的 MySQL Replica（从库）**，通过 TCP 直连主库发起复制协议握手，由主库的 `Binlog Dump` 线程持续推送原始 Binlog Event 字节流。
 
 为什么生产级 CDC 强制要求 `binlog_format=ROW`？因为 `STATEMENT` 模式只传 SQL 文本，遇到 `UUID()`、`NOW()`、存储过程或主从状态漂移会瞬间造成数据分叉；而 `ROW` 模式直接把每一行变更前后的原始二进制镜像塞进 Event。本文直接深入线协议字节层面，把一次 Binlog 流式拉取与解码拆个底朝天。

@@ -11,8 +11,6 @@ math: true
 last_modified_at: 2026-12-15
 ---
 
-[教材目录](/pekko-practice-series/) · [第一篇：Typed Actor 范式](/2026/12/15/pekko-practice-1-typed-actor/) · [第二篇：Cluster 与 DData CRDT](/2026/12/15/pekko-practice-2-cluster-ddata/) · [第三篇：Cluster Sharding 万级治理](/2026/12/15/pekko-practice-3-cluster-sharding/) · [第四篇：Persistence 持久化演进](/2026/12/15/pekko-practice-4-persistence/) · [第五篇：Streams、Artery 与测试](/2026/12/15/pekko-practice-5-streams-artery-testing/) · [CDC 内核专栏](/pekko-cdc-series/)
-
 如果问“是什么让 Apache Pekko 在分布式状态服务领域几乎没有平替”，答案一定是 **Cluster Sharding（集群分片）**——它让你像查 `Map` 一样按 `entityId` 给集群里任意一台机器上的实体发消息，完全不用操心它此刻落在哪台 Pod、有没有被创建、扩容时怎么迁移。
 
 但把实体的数量级从 Demo 里的 `10` 个拉到生产里的 **`10,000` 个** 时，新手一定会连续撞上三堵硬墙：

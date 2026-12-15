@@ -11,8 +11,6 @@ math: true
 last_modified_at: 2026-12-15
 ---
 
-[总目录](/scala-series/) · [01. 哲学与语法演进](/2026/12/15/scala-1-philosophy-and-syntax/) · [02. ADT 与模式匹配](/2026/12/15/scala-2-adt-and-pattern-matching/) · [03. 函数式与集合](/2026/12/15/scala-3-fp-and-collections/) · [04. 类型系统深潜](/2026/12/15/scala-4-type-system-and-variance/) · [05. implicit 到 given/using](/2026/12/15/scala-5-implicits-to-given-using/) · [06. 并发、宏与迁移](/2026/12/15/scala-6-concurrency-macros-migration/) · [Pekko 原理专栏](/pekko-internals-series/)
-
 学完语法、ADT、集合、类型系统与上下文抽象之后，真正决定你能不能把 Scala 用在核心生产系统上的，是最后三块硬核工程课题：
 1. **标准库 `Future` 并发的经典陷阱**，以及它和 **Apache Pekko / ZIO / Cats Effect** 的协作边界；
 2. **Scala 2 实验性反射宏 vs Scala 3 正式稳定的 `inline` + Quoted 宏**；

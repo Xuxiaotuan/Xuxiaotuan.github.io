@@ -11,8 +11,6 @@ math: true
 last_modified_at: 2026-12-15
 ---
 
-[原理总目录](/pekko-internals-series/) · [01. Actor 哲学](/2026/12/15/pekko-internals-1-actor-model/) · [02. Typed 内核](/2026/12/15/pekko-internals-2-typed-runtime/) · [03. 交互模式](/2026/12/15/pekko-internals-3-interaction-patterns/) · [04. Artery 与序列化](/2026/12/15/pekko-internals-4-artery-serialization/) · [05. Cluster 与 SBR](/2026/12/15/pekko-internals-5-cluster-gossip-sbr/) · [06. Sharding 与 CRDT](/2026/12/15/pekko-internals-6-sharding-crdt/) · [07. Persistence 与 CQRS](/2026/12/15/pekko-internals-7-persistence-cqrs/) · [08. Streams 与调优](/2026/12/15/pekko-internals-8-streams-http-tuning/) · [Pekko 实战专栏](/pekko-practice-series/)
-
 普通 Actor 之间发消息默认是“纯推模式（Push）”——如果上游生产者每秒吐 50,000 条，下游消费者每秒只能落库 5,000 条，无界邮箱很快就会把 JVM 堆撑爆 OOM。
 
 为了在**恒定有界内存**下跑出极致吞吐，Apache Pekko 在 Actor 内核之上构建了完整遵循 Reactive Streams 标准的 **Pekko Streams**，并基于它打造了全栈非阻塞流式 Web 服务器 **Pekko HTTP**。收官篇我们把 Streams 底层背压与融合优化、跨节点流原语、Pekko HTTP 以及一套拿来即用的**生产上线调优检查表**全部讲透。

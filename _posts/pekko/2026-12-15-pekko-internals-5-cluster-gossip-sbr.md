@@ -11,8 +11,6 @@ math: true
 last_modified_at: 2026-12-15
 ---
 
-[原理总目录](/pekko-internals-series/) · [01. Actor 哲学](/2026/12/15/pekko-internals-1-actor-model/) · [02. Typed 内核](/2026/12/15/pekko-internals-2-typed-runtime/) · [03. 交互模式](/2026/12/15/pekko-internals-3-interaction-patterns/) · [04. Artery 与序列化](/2026/12/15/pekko-internals-4-artery-serialization/) · [05. Cluster 与 SBR](/2026/12/15/pekko-internals-5-cluster-gossip-sbr/) · [06. Sharding 与 CRDT](/2026/12/15/pekko-internals-6-sharding-crdt/) · [07. Persistence 与 CQRS](/2026/12/15/pekko-internals-7-persistence-cqrs/) · [08. Streams 与调优](/2026/12/15/pekko-internals-8-streams-http-tuning/) · [Pekko 实战专栏](/pekko-practice-series/)
-
 绝大多数分布式框架都需要外挂 ZooKeeper 或 etcd 来管集群成员列表；**Apache Pekko Cluster** 则选择了类似 Amazon Dynamo / Cassandra 的 **去中心化 P2P 架构**——所有节点平等，通过 Gossip 传播成员视图、通过自适应统计学检测故障、通过 Split Brain Resolver（SBR）裁决网络分区。
 
 如果没搞懂这一层的底层原理，上线后遇到一次网络抖动或 K8s 节点滚动升级就可能踩出“集群永不收敛”或“双脑裂”的严重事故。这一篇把 Pekko Cluster 最核心的四套算法机制一次性讲透。

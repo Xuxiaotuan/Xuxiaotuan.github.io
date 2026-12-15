@@ -483,5 +483,95 @@ function toggleMenu(btn) {
         }
       }
     });
+
+    // 7. Homepage Featured Series Track Tabs
+    var homeSeriesGrid = document.getElementById('home-series-grid');
+    if (homeSeriesGrid) {
+      var homeTabs = document.querySelectorAll('[data-home-track]');
+      var homeCards = homeSeriesGrid.querySelectorAll('.series-card');
+      homeTabs.forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          var track = tab.getAttribute('data-home-track');
+          homeTabs.forEach(function (btn) {
+            var active = btn === tab;
+            btn.classList.toggle('is-active', active);
+            btn.setAttribute('aria-selected', active ? 'true' : 'false');
+          });
+          homeCards.forEach(function (card) {
+            var show = track === 'featured'
+              ? card.getAttribute('data-featured') === 'true'
+              : card.getAttribute('data-track') === track;
+            card.classList.toggle('is-hidden', !show);
+          });
+        });
+      });
+    }
+
+    // 8. Series Hub (/series/) Track Filter, Search, Expand/Collapse & Roadmap Mermaid Rerender
+    var hubGrid = document.getElementById('series-hub-grid');
+    if (hubGrid) {
+      var hubTabs = document.querySelectorAll('[data-hub-track]');
+      var hubCards = hubGrid.querySelectorAll('.series-hub-card');
+      var hubSearch = document.getElementById('series-hub-search');
+      var hubEmpty = document.getElementById('series-hub-empty');
+      var toggleAllBtn = document.getElementById('series-toggle-all');
+      var activeHubTrack = 'all';
+
+      var applyHubFilter = function () {
+        var q = (hubSearch && hubSearch.value || '').trim().toLowerCase();
+        var visibleCount = 0;
+        hubCards.forEach(function (card) {
+          var matchTrack = activeHubTrack === 'all' || card.getAttribute('data-track') === activeHubTrack;
+          var haystack = card.getAttribute('data-search') || '';
+          var matchQuery = !q || haystack.indexOf(q) !== -1;
+          var show = matchTrack && matchQuery;
+          card.classList.toggle('is-hidden', !show);
+          if (show) visibleCount++;
+        });
+        if (hubEmpty) {
+          hubEmpty.classList.toggle('is-hidden', visibleCount > 0);
+        }
+      };
+
+      hubTabs.forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          activeHubTrack = tab.getAttribute('data-hub-track') || 'all';
+          hubTabs.forEach(function (btn) {
+            var active = btn === tab;
+            btn.classList.toggle('is-active', active);
+            btn.setAttribute('aria-selected', active ? 'true' : 'false');
+          });
+          applyHubFilter();
+        });
+      });
+
+      if (hubSearch) {
+        hubSearch.addEventListener('input', applyHubFilter);
+      }
+
+      if (toggleAllBtn) {
+        toggleAllBtn.addEventListener('click', function () {
+          var nextOpen = toggleAllBtn.getAttribute('data-expanded') !== 'true';
+          toggleAllBtn.setAttribute('data-expanded', nextOpen ? 'true' : 'false');
+          toggleAllBtn.textContent = nextOpen ? '收起全部目录' : '展开全部目录';
+          hubGrid.querySelectorAll('.series-toc-drawer').forEach(function (drawer) {
+            if (!drawer.closest('.series-hub-card.is-hidden')) {
+              drawer.open = nextOpen;
+            }
+          });
+        });
+      }
+
+      var roadmapDrawer = document.getElementById('series-roadmap-drawer');
+      if (roadmapDrawer) {
+        roadmapDrawer.addEventListener('toggle', function () {
+          if (roadmapDrawer.open) {
+            window.dispatchEvent(new CustomEvent('xxt:themechange', {
+              detail: { theme: document.documentElement.getAttribute('data-theme') || 'light' }
+            }));
+          }
+        });
+      }
+    }
   });
 })();

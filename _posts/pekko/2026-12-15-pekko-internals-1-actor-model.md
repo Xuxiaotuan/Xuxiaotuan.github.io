@@ -11,8 +11,6 @@ math: true
 last_modified_at: 2026-12-15
 ---
 
-[原理总目录](/pekko-internals-series/) · [01. Actor 哲学](/2026/12/15/pekko-internals-1-actor-model/) · [02. Typed 内核](/2026/12/15/pekko-internals-2-typed-runtime/) · [03. 交互模式](/2026/12/15/pekko-internals-3-interaction-patterns/) · [04. Artery 与序列化](/2026/12/15/pekko-internals-4-artery-serialization/) · [05. Cluster 与 SBR](/2026/12/15/pekko-internals-5-cluster-gossip-sbr/) · [06. Sharding 与 CRDT](/2026/12/15/pekko-internals-6-sharding-crdt/) · [07. Persistence 与 CQRS](/2026/12/15/pekko-internals-7-persistence-cqrs/) · [08. Streams 与调优](/2026/12/15/pekko-internals-8-streams-http-tuning/) · [Pekko 实战专栏](/pekko-practice-series/)
-
 很多人第一次听说 **Apache Pekko** 时，往往带着三个直白的问题：
 1. *它和 Akka 是什么关系？现在学 Pekko 靠谱吗？*
 2. *Java 21 都有虚拟线程（Virtual Threads），Go 有 goroutine + channel，为什么还要学 Actor 模型？*

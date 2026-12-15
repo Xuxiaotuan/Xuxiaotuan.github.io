@@ -11,8 +11,6 @@ math: true
 last_modified_at: 2026-12-15
 ---
 
-[总目录](/scala-series/) · [01. 哲学与语法演进](/2026/12/15/scala-1-philosophy-and-syntax/) · [02. ADT 与模式匹配](/2026/12/15/scala-2-adt-and-pattern-matching/) · [03. 函数式与集合](/2026/12/15/scala-3-fp-and-collections/) · [04. 类型系统深潜](/2026/12/15/scala-4-type-system-and-variance/) · [05. implicit 到 given/using](/2026/12/15/scala-5-implicits-to-given-using/) · [06. 并发、宏与迁移](/2026/12/15/scala-6-concurrency-macros-migration/) · [Pekko 原理专栏](/pekko-internals-series/)
-
 学 Scala 函数式编程，真正要吃透的不是“背下 `map / filter / foldLeft`”，而是理解三件影响代码质量与性能的底层事实：
 1. **函数值、柯里化、By-Name 参数与 `@tailrec` 在 JVM 字节码里究竟怎么跑？**
 2. **看似神奇的 `for-comprehension` 脱糖后到底是什么？为什么它能统一操作 `Option`、`Either`、`List` 和 `Future`？**

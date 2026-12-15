@@ -11,8 +11,6 @@ math: true
 last_modified_at: 2026-12-15
 ---
 
-[专栏总目录](/iceberg-series/) · [01. 四层元数据与 Catalog](/2026/12/15/iceberg-1-metadata-tree-and-catalog/) · [02. 隐藏分区与 Schema 演进](/2026/12/15/iceberg-2-hidden-partitioning-and-schema-evolution/) · [03. CoW/MoR 与 V3 DV](/2026/12/15/iceberg-3-cow-mor-and-deletion-vectors/) · [04. OCC 事务与表维护](/2026/12/15/iceberg-4-occ-transactions-and-maintenance/) · [05. Iceberg vs Paimon 对决](/2026/12/15/iceberg-5-iceberg-vs-paimon-architecture/) · [Paimon 存储内核](/paimon-storage-series/) · [Pekko CDC 专栏](/pekko-cdc-series/)
-
 在纯追加（Append-Only）日志表上，对象存储的不可变性（Immutability）是天赐礼物；但一旦进入 **CDC 业务库入湖、GDPR 合规删数、订单状态回填（UPSERT）** 场景，矛盾立刻尖锐起来：**S3/OSS 上的一个 256MB Parquet 文件不允许就地修改其中 100 字节的某一行**。
 
 围绕“如何在不可变列存文件上高效实现行级变更”，Apache Iceberg 走过了从 V1 的 **Copy-on-Write (CoW)**，到 V2 的 **Merge-on-Read (MoR: Position Delete & Equality Delete)**，再到 **Format V3 Deletion Vectors (DV)** 的三代内核演进。本篇带你彻底看懂每一代设计的时空代价与底层数据布局。

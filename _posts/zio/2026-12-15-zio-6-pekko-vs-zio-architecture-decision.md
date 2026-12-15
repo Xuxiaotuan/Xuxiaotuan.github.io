@@ -11,8 +11,6 @@ math: true
 last_modified_at: 2026-12-15
 ---
 
-[专栏总目录](/zio-series/) · [01. Effect 与错误模型](/2026/12/15/zio-1-effect-system-and-error-model/) · [02. Fiber 与结构化并发](/2026/12/15/zio-2-fiber-runtime-and-structured-concurrency/) · [03. ZLayer 与 Scope](/2026/12/15/zio-3-zlayer-and-resource-scope/) · [04. 并发原语与 STM](/2026/12/15/zio-4-concurrent-primitives-and-stm/) · [05. ZStream 背压流](/2026/12/15/zio-5-zstream-backpressure-and-pipelines/) · [06. Pekko vs ZIO 架构决策](/2026/12/15/zio-6-pekko-vs-zio-architecture-decision/) · [Scala 深度精讲](/scala-series/) · [Pekko 原理精讲](/pekko-internals-series/)
-
 在现代 Scala / JVM 高并发架构圈里，长期存在着两大顶尖工程流派：**一派是以 Apache Pekko（源自 Akka）为代表的分布式 Actor 运行时，另一派是以 ZIO 2 为代表的函数式效应与纤程运行时**。许多技术负责人在立项时都会陷入二选一的纠结：*“它们到底有什么本质差异？选了 ZIO 就不需要 Pekko 了吗？或者两者能否强强联合？”* 本篇作为六篇全集的终章，为你给出最透彻、最诚实的架构决断指南。
 
 ---

@@ -11,8 +11,6 @@ math: true
 last_modified_at: 2026-12-15
 ---
 
-[专栏总目录](/zio-series/) · [01. Effect 与错误模型](/2026/12/15/zio-1-effect-system-and-error-model/) · [02. Fiber 与结构化并发](/2026/12/15/zio-2-fiber-runtime-and-structured-concurrency/) · [03. ZLayer 与 Scope](/2026/12/15/zio-3-zlayer-and-resource-scope/) · [04. 并发原语与 STM](/2026/12/15/zio-4-concurrent-primitives-and-stm/) · [05. ZStream 背压流](/2026/12/15/zio-5-zstream-backpressure-and-pipelines/) · [06. Pekko vs ZIO 架构决策](/2026/12/15/zio-6-pekko-vs-zio-architecture-decision/) · [Scala 深度精讲](/scala-series/) · [Pekko 原理精讲](/pekko-internals-series/)
-
 在大型 JVM 服务里，最让人头疼的往往不是算法本身，而是两件基础设施琐事：**第一，几十个 Service/Repository 之间错综复杂的依赖装配**；**第二，数据库连接池、HTTP 客户端、文件句柄和后台协程在启动失败、异常中断或优雅停机时的清理顺序**。ZIO 2 用 `ZLayer` 与 `Scope` 这对黄金搭档，把“依赖注入”和“资源生命周期”彻底统一成了编译期可验证的代数结构。
 
 ---

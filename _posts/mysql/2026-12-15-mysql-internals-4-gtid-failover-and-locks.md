@@ -11,8 +11,6 @@ math: true
 last_modified_at: 2026-12-15
 ---
 
-[MySQL 专栏总目录](/mysql-internals-series/) · [01. MVCC 与 ReadView](/2026/12/15/mysql-internals-1-innodb-mvcc-readview/) · [02. Redo/Binlog 与 2PC](/2026/12/15/mysql-internals-2-redo-binlog-two-phase-commit/) · [03. Binlog ROW 协议与 Debezium](/2026/12/15/mysql-internals-3-binlog-row-protocol-debezium/) · [04. GTID 演算与锁体系](/2026/12/15/mysql-internals-4-gtid-failover-and-locks/) · [05. Online DDL 与 CDC 十大深坑](/2026/12/15/mysql-internals-5-online-ddl-and-cdc-traps/) · [Pekko CDC 内核](/pekko-cdc-series/) · [Flink CDC 专栏](/flink-cdc-series/)
-
 生产环境中，单节点 MySQL 几乎不存在——线上永远运行在一主多从的高可用拓扑下。而一旦发生 **主库故障切主（Failover）** 或 **高并发写热点叠加 DDL 变更**，两类棘手事故便会接踵而至：一类是复制链路报错 `Error 1236`、切换后 CDC 丢数据或重复消费；另一类则是线上请求大面积超时卡死在 InnoDB 行锁与 Server 层 Metadata Lock（MDL）上。本文把这两座大山一次拆穿。
 
 ---

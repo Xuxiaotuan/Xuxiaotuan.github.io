@@ -11,8 +11,6 @@ math: true
 last_modified_at: 2026-12-15
 ---
 
-[原理总目录](/pekko-internals-series/) · [01. Actor 哲学](/2026/12/15/pekko-internals-1-actor-model/) · [02. Typed 内核](/2026/12/15/pekko-internals-2-typed-runtime/) · [03. 交互模式](/2026/12/15/pekko-internals-3-interaction-patterns/) · [04. Artery 与序列化](/2026/12/15/pekko-internals-4-artery-serialization/) · [05. Cluster 与 SBR](/2026/12/15/pekko-internals-5-cluster-gossip-sbr/) · [06. Sharding 与 CRDT](/2026/12/15/pekko-internals-6-sharding-crdt/) · [07. Persistence 与 CQRS](/2026/12/15/pekko-internals-7-persistence-cqrs/) · [08. Streams 与调优](/2026/12/15/pekko-internals-8-streams-http-tuning/) · [Pekko 实战专栏](/pekko-practice-series/)
-
 传统的 CRUD 应用把内存对象直接 `UPDATE` 写回数据库，每次更新都在原地抹掉历史，并发一高就得靠悲观行锁或分布式锁兜底。**Apache Pekko Persistence** 为有状态 Actor 提供了与集群分片无缝咬合的持久化引擎，支撑 **Event Sourcing（事件溯源）**、**Durable State（持久状态）** 以及 **CQRS（命令查询职责分离）** 整套现代架构范式。
 
 这一篇从底层原理、插件表结构、序列化演进到读模型投影，系统讲透 Pekko Persistence。

@@ -11,8 +11,6 @@ math: true
 last_modified_at: 2026-12-15
 ---
 
-[原理总目录](/pekko-internals-series/) · [01. Actor 哲学](/2026/12/15/pekko-internals-1-actor-model/) · [02. Typed 内核](/2026/12/15/pekko-internals-2-typed-runtime/) · [03. 交互模式](/2026/12/15/pekko-internals-3-interaction-patterns/) · [04. Artery 与序列化](/2026/12/15/pekko-internals-4-artery-serialization/) · [05. Cluster 与 SBR](/2026/12/15/pekko-internals-5-cluster-gossip-sbr/) · [06. Sharding 与 CRDT](/2026/12/15/pekko-internals-6-sharding-crdt/) · [07. Persistence 与 CQRS](/2026/12/15/pekko-internals-7-persistence-cqrs/) · [08. Streams 与调优](/2026/12/15/pekko-internals-8-streams-http-tuning/) · [Pekko 实战专栏](/pekko-practice-series/)
-
 当你在代码里写下 `remoteActorRef ! PushBatch(data)` 时，这条消息在两台机器之间究竟经历了什么？为什么有时候发一个 2 MB 的大消息，整个集群的心跳都会突然断连？为什么生产环境**严禁使用 Java 原生序列化**？
 
 这一篇我们拆开 Pekko 跨节点通信的物理引擎——**Artery**，讲清它的多通道架构、序列化插件体系、零拷贝 `ByteBufferSerializer` 规范与网络隔离（Quarantine）机制。

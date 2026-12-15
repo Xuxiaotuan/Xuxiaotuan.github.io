@@ -11,8 +11,6 @@ math: true
 last_modified_at: 2026-12-15
 ---
 
-[MySQL 专栏总目录](/mysql-internals-series/) · [01. MVCC 与 ReadView](/2026/12/15/mysql-internals-1-innodb-mvcc-readview/) · [02. Redo/Binlog 与 2PC](/2026/12/15/mysql-internals-2-redo-binlog-two-phase-commit/) · [03. Binlog ROW 协议与 Debezium](/2026/12/15/mysql-internals-3-binlog-row-protocol-debezium/) · [04. GTID 演算与锁体系](/2026/12/15/mysql-internals-4-gtid-failover-and-locks/) · [05. Online DDL 与 CDC 十大深坑](/2026/12/15/mysql-internals-5-online-ddl-and-cdc-traps/) · [Pekko CDC 内核](/pekko-cdc-series/) · [Flink CDC 专栏](/flink-cdc-series/)
-
 MySQL 拥有独特的**两层架构**：上层是负责连接、SQL 解析与复制的 **Server 层**，下层是可插拔的 **InnoDB 存储引擎层**。这套历史架构带来一个极具工程挑战的现实——**一份事务提交必须同时写两套完全独立的日志**：引擎层的 **Redo Log**（保崩溃恢复）与 Server 层的 **Binlog**（保主从复制与 CDC 订阅）。
 
 如果机器在两份日志之间突然掉电，就会出现“主库提交了但 Binlog 没写（从库/CDC 永久丢数）”，或者“Binlog 写了但主库回滚了（下游多出幽灵数据）”。本文完整剖析 MySQL 如何用**内部两阶段提交（Internal XA 2PC）**锁死一致性，又如何用**三阶段 Group Commit** 把双 `fsync` 的性能损耗压到最低。

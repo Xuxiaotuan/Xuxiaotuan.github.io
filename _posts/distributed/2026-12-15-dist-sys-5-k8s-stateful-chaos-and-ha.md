@@ -11,8 +11,6 @@ math: true
 last_modified_at: 2026-12-15
 ---
 
-[系列总目录](/distributed-systems-series/) · [01. 一致性光谱](/2026/12/15/dist-sys-1-consistency-spectrum/) · [02. 精准一次真相](/2026/12/15/dist-sys-2-exactly-once-and-idempotency/) · [03. 背压与雪崩治理](/2026/12/15/dist-sys-3-backpressure-qos-and-overload/) · [04. 压测与火焰图](/2026/12/15/dist-sys-4-benchmarking-and-profiling/) · [05. K8s 高可用与混沌](/2026/12/15/dist-sys-5-k8s-stateful-chaos-and-ha/) · 关联专栏：[Pekko CDC](/pekko-cdc-series/) · [Flink CDC](/flink-cdc-series/) · [Paimon 存储](/paimon-storage-series/)
-
 实验室里跑出再亮眼的吞吐和延迟，进入 Kubernetes 生产环境才是真正的终考：宿主机内核崩溃、交换机 20 秒非对称丢包、日常滚动升级——只要任一环节出现**脑裂双写、失联 5 分钟不接管或发版丢数**，前四篇建立的严谨语义便会瞬间失守。作为收官篇，本文完整打通 K8s 有状态高可用、防脑裂、混沌演练与在线全量对账的最后一公里。
 
 ---

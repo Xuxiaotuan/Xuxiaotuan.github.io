@@ -11,8 +11,6 @@ math: true
 last_modified_at: 2026-12-15
 ---
 
-[系列总目录](/distributed-systems-series/) · [01. 一致性光谱](/2026/12/15/dist-sys-1-consistency-spectrum/) · [02. 精准一次真相](/2026/12/15/dist-sys-2-exactly-once-and-idempotency/) · [03. 背压与雪崩治理](/2026/12/15/dist-sys-3-backpressure-qos-and-overload/) · [04. 压测与火焰图](/2026/12/15/dist-sys-4-benchmarking-and-profiling/) · [05. K8s 高可用与混沌](/2026/12/15/dist-sys-5-k8s-stateful-chaos-and-ha/) · 关联专栏：[Pekko CDC](/pekko-cdc-series/) · [Flink CDC](/flink-cdc-series/) · [Paimon 存储](/paimon-storage-series/)
-
 生产值班最惊悚的曲线，往往是“利用率 75% 风平浪静，流量只涨 12%，P99 延迟瞬间从 20ms 飙到 15 秒，紧接着 OOM、连接池耗尽、全集群雪崩”。这不是玄学，而是**排队论物理定律**与**缺失端到端背压**叠加的必然结果。本文从公式出发，复盘三大生产雪崩反模式，并给出可落地的稳定性治理四件套。
 
 ---

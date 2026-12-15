@@ -11,8 +11,6 @@ math: true
 last_modified_at: 2026-12-15
 ---
 
-[系列总目录](/distributed-systems-series/) · [01. 一致性光谱](/2026/12/15/dist-sys-1-consistency-spectrum/) · [02. 精准一次真相](/2026/12/15/dist-sys-2-exactly-once-and-idempotency/) · [03. 背压与雪崩治理](/2026/12/15/dist-sys-3-backpressure-qos-and-overload/) · [04. 压测与火焰图](/2026/12/15/dist-sys-4-benchmarking-and-profiling/) · [05. K8s 高可用与混沌](/2026/12/15/dist-sys-5-k8s-stateful-chaos-and-ha/) · 关联专栏：[Pekko CDC](/pekko-cdc-series/) · [Flink CDC](/flink-cdc-series/) · [Paimon 存储](/paimon-storage-series/)
-
 在数据同步与流计算领域，**Exactly-Once（精准一次）**是最常被滥用的词汇。不少架构图在源端与目标端间画一条箭头便标上“Exactly-Once”，仿佛只要文档写着这三个词，网络抖动、主从切换与进程 OOM 就不会造成丢数或重数。
 
 本文用数学下界与网络协议细节还原 Exactly-Once 真相，重点解剖分布式写入最致命的灰区——**CommitUnknown**，并对比三种工业级解法的实现与防重公式。

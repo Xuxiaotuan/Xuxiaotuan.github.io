@@ -11,8 +11,6 @@ math: true
 last_modified_at: 2026-12-15
 ---
 
-[原理总目录](/pekko-internals-series/) · [01. Actor 哲学](/2026/12/15/pekko-internals-1-actor-model/) · [02. Typed 内核](/2026/12/15/pekko-internals-2-typed-runtime/) · [03. 交互模式](/2026/12/15/pekko-internals-3-interaction-patterns/) · [04. Artery 与序列化](/2026/12/15/pekko-internals-4-artery-serialization/) · [05. Cluster 与 SBR](/2026/12/15/pekko-internals-5-cluster-gossip-sbr/) · [06. Sharding 与 CRDT](/2026/12/15/pekko-internals-6-sharding-crdt/) · [07. Persistence 与 CQRS](/2026/12/15/pekko-internals-7-persistence-cqrs/) · [08. Streams 与调优](/2026/12/15/pekko-internals-8-streams-http-tuning/) · [Pekko 实战专栏](/pekko-practice-series/)
-
 写过几行 `Behaviors.receiveMessage` 之后，如果你想真正驾驭 Pekko、在 CPU 飙高或消息堆积时一眼定位瓶颈，就必须搞清楚 Actor 在 JVM 内部的物理运行机理：**成千上万个 Actor 怎么共享寥寥几条 OS 线程？消息发出去之后经过了哪几层队列？子 Actor 崩溃时信号是怎么逐级上报的？**
 
 这一篇我们把 Pekko Actor Typed 的单机运行时拆成五个物理部件逐一剖解。

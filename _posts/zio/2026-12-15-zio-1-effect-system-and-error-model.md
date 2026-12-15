@@ -11,8 +11,6 @@ math: true
 last_modified_at: 2026-12-15
 ---
 
-[专栏总目录](/zio-series/) · [01. Effect 与错误模型](/2026/12/15/zio-1-effect-system-and-error-model/) · [02. Fiber 与结构化并发](/2026/12/15/zio-2-fiber-runtime-and-structured-concurrency/) · [03. ZLayer 与 Scope](/2026/12/15/zio-3-zlayer-and-resource-scope/) · [04. 并发原语与 STM](/2026/12/15/zio-4-concurrent-primitives-and-stm/) · [05. ZStream 背压流](/2026/12/15/zio-5-zstream-backpressure-and-pipelines/) · [06. Pekko vs ZIO 架构决策](/2026/12/15/zio-6-pekko-vs-zio-architecture-decision/) · [Scala 深度精讲](/scala-series/) · [Pekko 原理精讲](/pekko-internals-series/)
-
 在传统的 JVM 后端开发中，我们习以为常地写下 `def charge(userId: Long, amount: BigDecimal): Receipt`——但从方法签名上看，你根本不知道它内部是不是偷偷发了 HTTP 请求、会不会抛出 `SocketTimeoutException`、是否依赖数据库连接池，以及如果在超时后想取消它能不能停下来。**函数式效应系统（Effect System）**的核心使命，就是把这些藏在黑盒里的隐式副作用、依赖与失败通道全部搬到**编译期类型系统**里。
 
 ---

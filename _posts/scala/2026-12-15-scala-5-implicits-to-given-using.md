@@ -11,8 +11,6 @@ math: true
 last_modified_at: 2026-12-15
 ---
 
-[总目录](/scala-series/) · [01. 哲学与语法演进](/2026/12/15/scala-1-philosophy-and-syntax/) · [02. ADT 与模式匹配](/2026/12/15/scala-2-adt-and-pattern-matching/) · [03. 函数式与集合](/2026/12/15/scala-3-fp-and-collections/) · [04. 类型系统深潜](/2026/12/15/scala-4-type-system-and-variance/) · [05. implicit 到 given/using](/2026/12/15/scala-5-implicits-to-given-using/) · [06. 并发、宏与迁移](/2026/12/15/scala-6-concurrency-macros-migration/) · [Pekko 原理专栏](/pekko-internals-series/)
-
 如果只用一句话概括 **Scala 2 到 Scala 3 最具历史意义的革新**，那就是：**把一个被过度滥用的 `implicit` 关键字，按意图彻底拆解成了 `given`、`using`、`extension` 和 `Conversion` 四个正交清晰的概念！**
 
 在 Scala 2 中，很多新手被 `implicit` 劝退，根本不是因为概念本身难，而是因为 **4 件风马牛不相及的事全叫 `implicit`**。这一篇带你彻底吃透 **Type Class（类型类）** 模式，并用并排代码把 Scala 2 与 Scala 3 的上下文抽象一次对齐。

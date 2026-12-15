@@ -11,8 +11,6 @@ math: true
 last_modified_at: 2026-12-15
 ---
 
-[原理总目录](/pekko-internals-series/) · [01. Actor 哲学](/2026/12/15/pekko-internals-1-actor-model/) · [02. Typed 内核](/2026/12/15/pekko-internals-2-typed-runtime/) · [03. 交互模式](/2026/12/15/pekko-internals-3-interaction-patterns/) · [04. Artery 与序列化](/2026/12/15/pekko-internals-4-artery-serialization/) · [05. Cluster 与 SBR](/2026/12/15/pekko-internals-5-cluster-gossip-sbr/) · [06. Sharding 与 CRDT](/2026/12/15/pekko-internals-6-sharding-crdt/) · [07. Persistence 与 CQRS](/2026/12/15/pekko-internals-7-persistence-cqrs/) · [08. Streams 与调优](/2026/12/15/pekko-internals-8-streams-http-tuning/) · [Pekko 实战专栏](/pekko-practice-series/)
-
 从 Classic Akka 迁移到 **Pekko Typed** 时，最大的思维冲击是：**`sender()` 没了！** 在 Typed 世界里，Actor 收到一条消息时不知道谁发来的，如果协议需要回复，发送方必须在消息里**显式携带强类型的 `replyTo: ActorRef[Response]`**。
 
 这看似多敲了几个字，却让整个系统的消息契约在编译期 100% 可验证。这一篇系统梳理 Pekko Typed 官方提炼的 **7 种标准交互模式**，以及生产中高频使用的三大并发原语——**`Timers`、`StashBuffer` 与 `Routers`**。
