@@ -3,7 +3,7 @@ layout: page
 title: "MySQL InnoDB 与 Binlog 复制内核（五篇全集）"
 description: "面向数据库内核与实时数据链路工程师的五篇深度专栏：从 InnoDB MVCC/ReadView 一致性快照、Redo/Binlog 内部两阶段提交与 Group Commit，到 Binlog ROW 线协议拆包、GTID 集合演算与锁排障，最后直击 Online DDL 演进与生产级 CDC 十大深坑。"
 permalink: /mysql-internals-series/
-last_modified_at: 2026-12-15
+last_modified_at: 2026-06-05
 mermaid: true
 math: true
 ---
@@ -39,11 +39,11 @@ flowchart TB
 
 | 篇目 | 核心主题 | 关键技术点 |
 | --- | --- | --- |
-| **[第一篇：InnoDB MVCC、Undo 版本链与 Repeatable Read 一致性快照真相](/2026/12/15/mysql-internals-1-innodb-mvcc-readview/)** | 事务隔离与一致读底层原理 | B+Tree 聚簇/二级索引回表、隐藏列（`DB_TRX_ID`/`DB_ROLL_PTR`/`DB_ROW_ID`）、Undo 版本链与 Purge、`ReadView` 四元组判定算法、RC vs RR、CDC 一致性快照绑定 Binlog 位点 |
-| **[第二篇：Redo Log、Binlog 与内部两阶段提交（2PC）——Crash-Safe 与 Group Commit 解剖](/2026/12/15/mysql-internals-2-redo-binlog-two-phase-commit/)** | 持久化、崩溃恢复与并发刷盘 | Buffer Pool 与 WAL、LSN 与 Fuzzy Checkpoint、内部 XA 2PC 三种断电推演、双 1 代价、三阶段 Group Commit（Flush/Sync/Commit）与大事务延迟放大 |
-| **[第三篇：Binlog ROW 线协议拆包——Event 结构、行镜像与 Debezium 流式解码](/2026/12/15/mysql-internals-3-binlog-row-protocol-debezium/)** | 复制线协议与 CDC 解析内核 | `COM_BINLOG_DUMP(_GTID)` 握手、19 字节通用 Header + Body + CRC32、事务 Event 流、`binlog_row_image` 与 `binlog_row_metadata=FULL`、Debezium 内存 Schema 历史与二进制行解码 |
-| **[第四篇：GTID 集合演算、主从切换边界与 InnoDB 锁体系排障](/2026/12/15/mysql-internals-4-gtid-failover-and-locks/)** | 高可用一致性与并发锁诊断 | `gtid_executed`/`gtid_purged` 集合差集与 Error 1236、半同步（After-Sync vs After-Commit）切换防丢防重、Record/Gap/Next-Key/Insert Intention 锁矩阵、MDL 阻塞链与 `performance_schema` 排障 SQL |
-| **[第五篇：Online DDL 底层演进与生产级 CDC 十大隐蔽深坑](/2026/12/15/mysql-internals-5-online-ddl-and-cdc-traps/)** | 线上表结构变更与实战清单 | `COPY`/`INPLACE`/`INSTANT`（Row Version）原理、gh-ost/pt-osc 影子表对 CDC 冲击、十大真实生产深坑复盘、生产 MySQL CDC 参数核对清单 |
+| **[第一篇：InnoDB MVCC、Undo 版本链与 Repeatable Read 一致性快照真相](/2026/05/08/mysql-internals-1-innodb-mvcc-readview/)** | 事务隔离与一致读底层原理 | B+Tree 聚簇/二级索引回表、隐藏列（`DB_TRX_ID`/`DB_ROLL_PTR`/`DB_ROW_ID`）、Undo 版本链与 Purge、`ReadView` 四元组判定算法、RC vs RR、CDC 一致性快照绑定 Binlog 位点 |
+| **[第二篇：Redo Log、Binlog 与内部两阶段提交（2PC）——Crash-Safe 与 Group Commit 解剖](/2026/05/15/mysql-internals-2-redo-binlog-two-phase-commit/)** | 持久化、崩溃恢复与并发刷盘 | Buffer Pool 与 WAL、LSN 与 Fuzzy Checkpoint、内部 XA 2PC 三种断电推演、双 1 代价、三阶段 Group Commit（Flush/Sync/Commit）与大事务延迟放大 |
+| **[第三篇：Binlog ROW 线协议拆包——Event 结构、行镜像与 Debezium 流式解码](/2026/05/22/mysql-internals-3-binlog-row-protocol-debezium/)** | 复制线协议与 CDC 解析内核 | `COM_BINLOG_DUMP(_GTID)` 握手、19 字节通用 Header + Body + CRC32、事务 Event 流、`binlog_row_image` 与 `binlog_row_metadata=FULL`、Debezium 内存 Schema 历史与二进制行解码 |
+| **[第四篇：GTID 集合演算、主从切换边界与 InnoDB 锁体系排障](/2026/05/29/mysql-internals-4-gtid-failover-and-locks/)** | 高可用一致性与并发锁诊断 | `gtid_executed`/`gtid_purged` 集合差集与 Error 1236、半同步（After-Sync vs After-Commit）切换防丢防重、Record/Gap/Next-Key/Insert Intention 锁矩阵、MDL 阻塞链与 `performance_schema` 排障 SQL |
+| **[第五篇：Online DDL 底层演进与生产级 CDC 十大隐蔽深坑](/2026/06/05/mysql-internals-5-online-ddl-and-cdc-traps/)** | 线上表结构变更与实战清单 | `COPY`/`INPLACE`/`INSTANT`（Row Version）原理、gh-ost/pt-osc 影子表对 CDC 冲击、十大真实生产深坑复盘、生产 MySQL CDC 参数核对清单 |
 
 ---
 

@@ -15,7 +15,7 @@ last_modified_at: 2026-12-15
 
 市面上绝大多数对比文章只停留在“Iceberg 偏向离线分析生态好、Paimon 偏向 Flink 实时写入强”的表面标签，却既说不清**为什么会分化出这两种生态结局**，也给不出**定量代价评估与可落地的双层治理边界**。
 
-作为本专栏的收官之作，我们将结合前四篇剖析的 Iceberg 完整内核（[四层元数据树](/2026/12/15/iceberg-1-metadata-tree-and-catalog/)、[隐藏分区与演进](/2026/12/15/iceberg-2-hidden-partitioning-and-schema-evolution/)、[CoW/MoR/V3 DV](/2026/12/15/iceberg-3-cow-mor-and-deletion-vectors/)、[OCC 与表维护](/2026/12/15/iceberg-4-occ-transactions-and-maintenance/)），深度联动本站已经通过实机源码与字节码验证的[《Apache Paimon 存储内核解析（5 篇）》](/paimon-storage-series/)以及上游实时采集引擎[《Pekko CDC 内核剖析（5 篇）》](/pekko-cdc-series/)，从**第一性数据结构基因**出发，不和稀泥、不站队，完成一次直抵存储引擎底层的硬核架构对决，并给出企业级实时湖仓落地蓝图与选型决策树。
+作为本专栏的收官之作，我们将结合前四篇剖析的 Iceberg 完整内核（[四层元数据树](/2026/12/08/iceberg-1-metadata-tree-and-catalog/)、[隐藏分区与演进](/2026/12/10/iceberg-2-hidden-partitioning-and-schema-evolution/)、[CoW/MoR/V3 DV](/2026/12/12/iceberg-3-cow-mor-and-deletion-vectors/)、[OCC 与表维护](/2026/12/14/iceberg-4-occ-transactions-and-maintenance/)），深度联动本站已经通过实机源码与字节码验证的[《Apache Paimon 存储内核解析（5 篇）》](/paimon-storage-series/)以及上游实时采集引擎[《Pekko CDC 内核剖析（5 篇）》](/pekko-cdc-series/)，从**第一性数据结构基因**出发，不和稀泥、不站队，完成一次直抵存储引擎底层的硬核架构对决，并给出企业级实时湖仓落地蓝图与选型决策树。
 
 ---
 
@@ -87,7 +87,7 @@ flowchart LR
    - 算一笔账：Trino / Spark 读取该分区的每个 Split 都需要把大量 Equality Delete 主键加载进内存构建 Hash Set，然后对基线文件的每一行执行 Hash Probe（若 200 个基线文件并行扫描，总 Probe 次数高达 $10^8 \times \text{delete\_layers}$，且彻底破坏了 Parquet 向量化批过滤与延迟物化——因为哪怕 SQL 只查 `SELECT SUM(amt)`，引擎也必须强行解码主键列 `order_id` 去做反连接匹配！）。
    - 结果：一旦外部 Compaction 服务（如 Spark Cron 或 Apache Amoro）出现半小时滞后，读端延迟立刻从 1 秒雪崩至 30 秒以上甚至 Executor OOM！
 3. **Iceberg V3 Deletion Vectors 能彻底救场吗？**
-   - 在[第三篇](/2026/12/15/iceberg-3-cow-mor-and-deletion-vectors/)中我们证实，V3 Puffin Roaring64 DV 能把读端反连接降维成 $O(1)$ 行号位图跳过。
+   - 在[第三篇](/2026/12/12/iceberg-3-cow-mor-and-deletion-vectors/)中我们证实，V3 Puffin Roaring64 DV 能把读端反连接降维成 $O(1)$ 行号位图跳过。
    - **但致命前提在于“谁来生成 V3 DV”**：V3 DV 必须知道精确的 `(referenced_data_file, row_position)`！无状态的 Flink 流写算子本身并不知道旧行号，除非给 Flink Sink 外挂一个维护全量 1 亿主键到物理行号映射的巨型 RocksDB 状态（本质上就是自己造一个半成品 LSM/主键索引），或者依然先写 Equality Delete 再靠外部压实服务异步转成 DV——**流写侧的“主键定位缺口”并未因为 V3 格式升级而消失！**
 
 ### 2.2 Paimon 1.x 主键 LSM + Deletion Vectors 路线：写端本地预计算，读端单路直读
@@ -168,17 +168,17 @@ flowchart LR
 
 在长达 3–5 年的 PB 级数据湖生命周期里，业务需求一定会剧烈变化（日分区变小时分区、字段改名、流量暴涨 20 倍）：
 - **Iceberg 完胜长周期演进自由度**：
-  - **Hidden Partitioning + 多 Spec 零重写分区演进**（[第二篇](/2026/12/15/iceberg-2-hidden-partitioning-and-schema-evolution/)）：昨天按 `days(event_ts)` 分区、今天无缝切换为 `hours(event_ts)`，历史 100TB 数据**零字节重写**，业务 SQL 零改动；
+  - **Hidden Partitioning + 多 Spec 零重写分区演进**（[第二篇](/2026/12/10/iceberg-2-hidden-partitioning-and-schema-evolution/)）：昨天按 `days(event_ts)` 分区、今天无缝切换为 `hours(event_ts)`，历史 100TB 数据**零字节重写**，业务 SQL 零改动；
   - **Field ID 安全 Schema 演进**：安全支持任意改名、嵌套结构演进，绝不因列名复用串读脏数据；
   - **无分桶数锁定**：单分区数据量暴涨 10 倍，只需调大写入并发，不存在“固定分桶数过小导致单桶爆炸”的扩容痛点；
-  - **原生 Git 式 Branch/Tag WAP**（[第四篇](/2026/12/15/iceberg-4-occ-transactions-and-maintenance/)）：多引擎原生支持的零拷贝数据质量门禁。
+  - **原生 Git 式 Branch/Tag WAP**（[第四篇](/2026/12/14/iceberg-4-occ-transactions-and-maintenance/)）：多引擎原生支持的零拷贝数据质量门禁。
 - **Paimon 的分桶演进约束与独特亮点**：
   - 主键表一旦选定 Fixed Bucket（如 `'bucket' = '16'`），若一年后单日数据暴涨 20 倍，调整分桶数必须执行离线的 `rescale` 全量数据重分布；虽然 Paimon 提供了 Dynamic Bucket（`'bucket' = '-1'`）与 Delay Bucket，但动态分桶在跨分区更新、内存索引开销以及与 `partial-update` / DV 组合使用时仍有严格约束；
   - **不过 Paimon 在「慢查询生命周期保护」上反超 Iceberg 一筹**：我们在[Paimon 第五篇](/2026/12/05/paimon-storage-5-lifecycle-orphan-clean/)实机验证的 **`ConsumerManager` 滑动租约水位**，可以让活跃流消费者或慢查询网关通过轻量 `consumer-<id>` 文件精确钉住快照防误过期，而 Iceberg 目前仍只能靠调大 `expire_snapshots` 的时间窗（72h）做静态时间保护。
 
 ### 4.3 并发控制（OCC）内核精准对决
 
-将本专栏[第四篇](/2026/12/15/iceberg-4-occ-transactions-and-maintenance/)与[Paimon 第四篇](/2026/12/05/paimon-storage-4-occ-conflict-matrix/)的 OCC 内核摆在一起，两者的设计哲学高度呼应却又各有所长：
+将本专栏[第四篇](/2026/12/14/iceberg-4-occ-transactions-and-maintenance/)与[Paimon 第四篇](/2026/12/05/paimon-storage-4-occ-conflict-matrix/)的 OCC 内核摆在一起，两者的设计哲学高度呼应却又各有所长：
 
 | OCC 维度 | Apache Iceberg (`SnapshotProducer`) | Apache Paimon (`FileStoreCommitImpl`) |
 | --- | --- | --- |
@@ -373,10 +373,10 @@ GROUP BY
 ## 全系列结语
 
 回顾五篇硬核长文，我们沿着一条从存储底层直抵企业架构选型的完整主线，彻底拆开了现代开放湖仓的内核黑盒：
-- [第一篇](/2026/12/15/iceberg-1-metadata-tree-and-catalog/)：剖开 Hive 目录扫描与非原子 `rename` 之痛，建立 Iceberg 四层不可变元数据树、两级列统计剪枝与 Catalog CAS 原子指针心智模型；
-- [第二篇](/2026/12/15/iceberg-2-hidden-partitioning-and-schema-evolution/)：揭示 Hidden Partitioning、多 Spec 零重写分区演进与 Field ID 安全 Schema 演化背后的数学必然；
-- [第三篇](/2026/12/15/iceberg-3-cow-mor-and-deletion-vectors/)：深入 CoW / MoR（Position & Equality Delete）序列号可见性与 Format V3 Puffin + Roaring64 Deletion Vectors 的时空博弈；
-- [第四篇](/2026/12/15/iceberg-4-occ-transactions-and-maintenance/)：逐行跟踪 `SnapshotProducer` OCC 重试主循环、6×6 并发冲突矩阵、`RewriteFiles` 防幽灵行复活、Branch/Tag WAP 门禁与四大表维护防误删铁律；
+- [第一篇](/2026/12/08/iceberg-1-metadata-tree-and-catalog/)：剖开 Hive 目录扫描与非原子 `rename` 之痛，建立 Iceberg 四层不可变元数据树、两级列统计剪枝与 Catalog CAS 原子指针心智模型；
+- [第二篇](/2026/12/10/iceberg-2-hidden-partitioning-and-schema-evolution/)：揭示 Hidden Partitioning、多 Spec 零重写分区演进与 Field ID 安全 Schema 演化背后的数学必然；
+- [第三篇](/2026/12/12/iceberg-3-cow-mor-and-deletion-vectors/)：深入 CoW / MoR（Position & Equality Delete）序列号可见性与 Format V3 Puffin + Roaring64 Deletion Vectors 的时空博弈；
+- [第四篇](/2026/12/14/iceberg-4-occ-transactions-and-maintenance/)：逐行跟踪 `SnapshotProducer` OCC 重试主循环、6×6 并发冲突矩阵、`RewriteFiles` 防幽灵行复活、Branch/Tag WAP 门禁与四大表维护防误删铁律；
 - **第五篇（本篇）**：将 Apache Iceberg 与本站实机验证的 Apache Paimon 放上同一张第一性原理天平，厘清“无主键分析文件树 vs 主键分桶 LSM-Tree”的本质取舍，落定企业级混合湖仓实战蓝图。
 
 **架构世界从来没有银弹表格式，只有看透底层物理数据结构后的理性取舍。** 欢迎回到[《Apache Iceberg 内核剖析与 Paimon 架构对决总目录》](/iceberg-series/)查阅全系列章节，也强烈推荐对照精读本站实机源码验证系列[《Apache Paimon 存储内核解析（5 篇）》](/paimon-storage-series/)与[《Pekko CDC 内核剖析（5 篇）》](/pekko-cdc-series/)，打通从数据库 Binlog 捕获到湖仓存储内核的全链路认知闭环。

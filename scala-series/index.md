@@ -3,7 +3,7 @@ layout: page
 title: "Scala 2.13 与 Scala 3 深入解析（六篇全集）"
 description: "系统讲解 Scala 核心语言范式与 Scala 2.13 vs Scala 3 底层演进对照：OOP+FP 哲学、DOT/TASTy、ADT 与 enum/Union/Opaque、函数式与集合内核、型变与 Match Types、implicit 到 given/using/extension/derives、Future/Quoted 宏与生产迁移。"
 permalink: /scala-series/
-last_modified_at: 2026-12-15
+last_modified_at: 2026-02-16
 mermaid: true
 math: true
 ---
@@ -34,12 +34,12 @@ flowchart LR
 
 | 篇目 | 核心知识点 | Scala 2.13 vs Scala 3 重点对比 |
 | --- | --- | --- |
-| **[第一篇：Scala 语言哲学与语法演进——从 2.13 到 Scala 3 的底层变革](/2026/12/15/scala-1-philosophy-and-syntax/)** | OOP + FP 融合、表达式导向、不可变优先、JVM 编译产物 | 大括号 vs 可选缩进、`package object` vs 顶层定义、`extends App` vs `@main`、传统字节码 vs **DOT 演算 + TASTy** |
-| **[第二篇：代数数据类型（ADT）与模式匹配——从 `sealed trait` 到 `enum` 与零开销类型](/2026/12/15/scala-2-adt-and-pattern-matching/)** | 积类型/和类型、穷尽性检查、`Option / Either / Try` | `sealed trait` vs **`enum`**、`Either` 嵌套 vs **Union (`A \| B`) / Intersection (`A & B`)**、`AnyVal` vs **Opaque Type** |
-| **[第三篇：函数式编程与现代集合库——高阶函数、尾递归、`for` 推导与集合性能](/2026/12/15/scala-3-fp-and-collections/)** | 高阶函数、柯里化、By-Name、`@tailrec`、2.13 不可变集合底层 | 手动 `foo _` vs 自动 Eta-expansion、`Stream` → `LazyList`、**多态函数类型**与**上下文函数 (`?=>`)** |
-| **[第四篇：Scala 类型系统深潜——型变、边界、路径依赖、Type Lambda 与 Match Types](/2026/12/15/scala-4-type-system-and-variance/)** | 协变 `+A` / 逆变 `-A`、上下界、抽象类型成员、路径依赖 | 匿名结构投影 vs 原生 **`[X] =>> F[X]`**、早初始化 vs **Trait 参数**、**Match Types** 与 `open / inline` |
-| **[第五篇：上下文抽象大重构——告别 `implicit` 魔法，拥抱 `given / using / extension`](/2026/12/15/scala-5-implicits-to-given-using/)** | Type Class（类型类）设计模式、特设多态、隐式解析作用域 | `implicit` 一词多义 vs **`given` / `using` / `extension` / `Conversion`** 正交拆分、`summon` 与 **`derives` 自动派生** |
-| **[第六篇：并发、元编程宏与生产工程迁移——`Future`、Quoted 宏与 2.13 ↔ 3 互操作](/2026/12/15/scala-6-concurrency-macros-migration/)** | `Future` 并发陷阱、阻塞隔离、编译期元编程与跨版本构建 | `scala.reflect` 黑盒宏 vs **`inline` + `'{}`/`${}` Quoted 宏**、**TASTy 双向二进制兼容**与 `-rewrite` 迁移实战 |
+| **[第一篇：Scala 语言哲学与语法演进——从 2.13 到 Scala 3 的底层变革](/2026/01/12/scala-1-philosophy-and-syntax/)** | OOP + FP 融合、表达式导向、不可变优先、JVM 编译产物 | 大括号 vs 可选缩进、`package object` vs 顶层定义、`extends App` vs `@main`、传统字节码 vs **DOT 演算 + TASTy** |
+| **[第二篇：代数数据类型（ADT）与模式匹配——从 `sealed trait` 到 `enum` 与零开销类型](/2026/01/18/scala-2-adt-and-pattern-matching/)** | 积类型/和类型、穷尽性检查、`Option / Either / Try` | `sealed trait` vs **`enum`**、`Either` 嵌套 vs **Union (`A \| B`) / Intersection (`A & B`)**、`AnyVal` vs **Opaque Type** |
+| **[第三篇：函数式编程与现代集合库——高阶函数、尾递归、`for` 推导与集合性能](/2026/01/25/scala-3-fp-and-collections/)** | 高阶函数、柯里化、By-Name、`@tailrec`、2.13 不可变集合底层 | 手动 `foo _` vs 自动 Eta-expansion、`Stream` → `LazyList`、**多态函数类型**与**上下文函数 (`?=>`)** |
+| **[第四篇：Scala 类型系统深潜——型变、边界、路径依赖、Type Lambda 与 Match Types](/2026/02/02/scala-4-type-system-and-variance/)** | 协变 `+A` / 逆变 `-A`、上下界、抽象类型成员、路径依赖 | 匿名结构投影 vs 原生 **`[X] =>> F[X]`**、早初始化 vs **Trait 参数**、**Match Types** 与 `open / inline` |
+| **[第五篇：上下文抽象大重构——告别 `implicit` 魔法，拥抱 `given / using / extension`](/2026/02/09/scala-5-implicits-to-given-using/)** | Type Class（类型类）设计模式、特设多态、隐式解析作用域 | `implicit` 一词多义 vs **`given` / `using` / `extension` / `Conversion`** 正交拆分、`summon` 与 **`derives` 自动派生** |
+| **[第六篇：并发、元编程宏与生产工程迁移——`Future`、Quoted 宏与 2.13 ↔ 3 互操作](/2026/02/16/scala-6-concurrency-macros-migration/)** | `Future` 并发陷阱、阻塞隔离、编译期元编程与跨版本构建 | `scala.reflect` 黑盒宏 vs **`inline` + `'{}`/`${}` Quoted 宏**、**TASTy 双向二进制兼容**与 `-rewrite` 迁移实战 |
 
 ---
 

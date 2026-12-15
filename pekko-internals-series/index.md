@@ -3,7 +3,7 @@ layout: page
 title: "Apache Pekko 原理与架构（八篇全集）"
 description: "系统讲解 Apache Pekko 1.1 核心原理、底层协议与架构设计：Actor 模型哲学、Typed 内核、七大交互模式、Artery 多通道与零拷贝序列化、Cluster Gossip/Phi Accrual/SBR 防脑裂、Sharding/CRDT、Persistence/CQRS 与 Streams/HTTP 生产调优。"
 permalink: /pekko-internals-series/
-last_modified_at: 2026-12-15
+last_modified_at: 2026-04-20
 mermaid: true
 math: true
 ---
@@ -42,14 +42,14 @@ flowchart TB
 
 | 篇目 | 核心主题 | 关键技术点 |
 | --- | --- | --- |
-| **[第一篇：Actor 模型与响应式哲学——为什么高并发系统需要 Apache Pekko？](/2026/12/15/pekko-internals-1-actor-model/)** | 并发范式对比与框架定位 | Hewitt Actor 公理、共享内存锁 vs CSP vs Actor、位置透明性、“Let It Crash” 容错哲学、Pekko 与 Akka 的演进关系 |
-| **[第二篇：Pekko Actor Typed 内核解剖——ActorSystem、Mailbox、Dispatcher 与监管树](/2026/12/15/pekko-internals-2-typed-runtime/)** | 单机运行时的物理执行模型 | `ActorRef` vs `ActorPath`、不可变 `Behavior` 状态机、4 种 Mailbox 底层队列、ForkJoin/阻塞池隔离、`SupervisorStrategy` 与 `DeathWatch` |
-| **[第三篇：Pekko Typed 交互模式与并发原语——Tell、Ask、PipeToSelf、Timer、Stash 与 Router](/2026/12/15/pekko-internals-3-interaction-patterns/)** | 异步消息编排的标准套路 | 7 种官方 Typed 交互模式、HashedWheelTimer 定时器、有界 `StashBuffer`、`Receptionist`、Pool/Group Router 负载均衡 |
-| **[第四篇：Pekko Remoting 与 Artery 引擎——多通道传输、序列化体系与零拷贝优化](/2026/12/15/pekko-internals-4-artery-serialization/)** | 跨 JVM 通信与线协议性能 | Classic Netty vs Artery TCP/Aeron、三通道防队头阻塞、Jackson CBOR / Protobuf / `ByteBufferSerializer` 大端序规范、Quarantine 隔离机制 |
-| **[第五篇：Pekko Cluster 内核原理——Gossip 协议、成员状态机、Phi Accrual 与 SBR 防脑裂](/2026/12/15/pekko-internals-5-cluster-gossip-sbr/)** | 无中心分布式集群的数学基础 | Gossip 向量时钟收敛、成员 6 态生命周期、Phi Accrual 故障检测器数学公式、Split Brain Resolver 五大裁决策略与 K8s Bootstrap |
-| **[第六篇：集群高级模式——Cluster Sharding、Singleton、ShardedDaemon 与 Distributed Data (CRDT)](/2026/12/15/pekko-internals-6-sharding-crdt/)** | 有状态分布式系统的四大王牌 | Sharding 四层寻址与 Passivation、分片数与再均衡策略、Singleton 迁移空窗 vs ShardedDaemon、CRDT 半格数学与读写一致性等级 |
-| **[第七篇：Pekko Persistence 与 CQRS——Event Sourcing、Durable State 与 Projection](/2026/12/15/pekko-internals-7-persistence-cqrs/)** | 分布式实体状态持久化体系 | `EventSourcedBehavior` vs `DurableStateBehavior`、`RetentionCriteria` 快照策略、Schema 演进与反序列化兼容、`eventsByTag` 与 CQRS 投影 |
-| **[第八篇：Pekko Streams、Pekko HTTP 与生产可观测调优全景](/2026/12/15/pekko-internals-8-streams-http-tuning/)** | 端到端背压流与上线运维指南 | Reactive Streams 动态推拉协议、Operator Fusion 与 `async` 边界、`GraphStage` / `WorkPulling` / `StreamRefs`、Pekko HTTP 流式路由与调优清单 |
+| **[第一篇：Actor 模型与响应式哲学——为什么高并发系统需要 Apache Pekko？](/2026/03/04/pekko-internals-1-actor-model/)** | 并发范式对比与框架定位 | Hewitt Actor 公理、共享内存锁 vs CSP vs Actor、位置透明性、“Let It Crash” 容错哲学、Pekko 与 Akka 的演进关系 |
+| **[第二篇：Pekko Actor Typed 内核解剖——ActorSystem、Mailbox、Dispatcher 与监管树](/2026/03/10/pekko-internals-2-typed-runtime/)** | 单机运行时的物理执行模型 | `ActorRef` vs `ActorPath`、不可变 `Behavior` 状态机、4 种 Mailbox 底层队列、ForkJoin/阻塞池隔离、`SupervisorStrategy` 与 `DeathWatch` |
+| **[第三篇：Pekko Typed 交互模式与并发原语——Tell、Ask、PipeToSelf、Timer、Stash 与 Router](/2026/03/16/pekko-internals-3-interaction-patterns/)** | 异步消息编排的标准套路 | 7 种官方 Typed 交互模式、HashedWheelTimer 定时器、有界 `StashBuffer`、`Receptionist`、Pool/Group Router 负载均衡 |
+| **[第四篇：Pekko Remoting 与 Artery 引擎——多通道传输、序列化体系与零拷贝优化](/2026/03/23/pekko-internals-4-artery-serialization/)** | 跨 JVM 通信与线协议性能 | Classic Netty vs Artery TCP/Aeron、三通道防队头阻塞、Jackson CBOR / Protobuf / `ByteBufferSerializer` 大端序规范、Quarantine 隔离机制 |
+| **[第五篇：Pekko Cluster 内核原理——Gossip 协议、成员状态机、Phi Accrual 与 SBR 防脑裂](/2026/03/30/pekko-internals-5-cluster-gossip-sbr/)** | 无中心分布式集群的数学基础 | Gossip 向量时钟收敛、成员 6 态生命周期、Phi Accrual 故障检测器数学公式、Split Brain Resolver 五大裁决策略与 K8s Bootstrap |
+| **[第六篇：集群高级模式——Cluster Sharding、Singleton、ShardedDaemon 与 Distributed Data (CRDT)](/2026/04/06/pekko-internals-6-sharding-crdt/)** | 有状态分布式系统的四大王牌 | Sharding 四层寻址与 Passivation、分片数与再均衡策略、Singleton 迁移空窗 vs ShardedDaemon、CRDT 半格数学与读写一致性等级 |
+| **[第七篇：Pekko Persistence 与 CQRS——Event Sourcing、Durable State 与 Projection](/2026/04/13/pekko-internals-7-persistence-cqrs/)** | 分布式实体状态持久化体系 | `EventSourcedBehavior` vs `DurableStateBehavior`、`RetentionCriteria` 快照策略、Schema 演进与反序列化兼容、`eventsByTag` 与 CQRS 投影 |
+| **[第八篇：Pekko Streams、Pekko HTTP 与生产可观测调优全景](/2026/04/20/pekko-internals-8-streams-http-tuning/)** | 端到端背压流与上线运维指南 | Reactive Streams 动态推拉协议、Operator Fusion 与 `async` 边界、`GraphStage` / `WorkPulling` / `StreamRefs`、Pekko HTTP 流式路由与调优清单 |
 
 ---
 

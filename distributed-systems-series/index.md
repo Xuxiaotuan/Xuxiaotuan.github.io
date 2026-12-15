@@ -3,7 +3,7 @@ layout: page
 title: "分布式数据系统一致性、容错与压测工程（五篇全集）"
 description: "贯穿理论模型与生产落地的分布式数据系统工程五部曲：涵盖一致性工程光谱、Exactly-Once 数学与 CommitUnknown 解法、排队论与背压雪崩治理、等资源公平压测与火焰图剖面，以及 K8s 有状态集群防脑裂与混沌演练。"
 permalink: /distributed-systems-series/
-last_modified_at: 2026-12-15
+last_modified_at: 2026-12-02
 mermaid: true
 math: true
 ---
@@ -41,11 +41,11 @@ flowchart TB
 
 | 篇目 | 核心命题 | 关键理论、协议与工程实践 |
 | --- | --- | --- |
-| **[第一篇：一致性的工程光谱——全局 Barrier、局部因果序、OCC 与事务 Outbox](/2026/12/15/dist-sys-1-consistency-spectrum/)** | 理论一致性如何落到真实数据引擎 | Linearizability / Serializability / Snapshot Isolation / Causal 映射；Chandy-Lamport 全局 Barrier（Flink）、无全局 Barrier 局部因果序 $T \prec J \prec L \prec D$（Pekko CDC）、对象存储 OCC（Paimon/Iceberg）与 Transactional Outbox 本质取舍 |
-| **[第二篇：精准一次（Exactly-Once）的数学与工程真相——2PC、CommitUnknown 与 Z-Set 幂等折叠](/2026/12/15/dist-sys-2-exactly-once-and-idempotency/)** | 拆穿传输层伪承诺，解决提交灰区 | FLP 与两将军问题具象化；`08S01` / SocketTimeout 引发的 **CommitUnknown** 状态机剖析；XA/2PC、目标库同事务幂等账本 `group_ledger` 与 DBSP/Z-Set 代数权重（$+1/-1$）无锁幂等折叠公式 |
-| **[第三篇：背压、流控与雪崩治理——排队论、连接池饥饿、空轮询风暴与三级 QoS](/2026/12/15/dist-sys-3-backpressure-qos-and-overload/)** | 用排队论根治长尾抖动与雪崩 | Little 法则 $L = \lambda W$ 与 $M/M/1$ 85% 利用率拐点；推/拉/动态 Credit 背压；复盘空轮询风暴、线程阻塞与连接池饥饿、大表饿死小表三大反模式；指数退避 + Jitter、三级 QoS 令牌桶、有界队列与过载熔断 |
-| **[第四篇：分布式压测与性能剖面方法论——等资源公平对比、协调遗漏与火焰图定位](/2026/12/15/dist-sys-4-benchmarking-and-profiling/)** | 终结“自嗨压测”，建立科学诊断体系 | Gil Tene **Coordinated Omission（协调遗漏）** 与 HdrHistogram 校正；等资源（CPU/内存/磁盘/连接数/预热）Flink CDC vs Pekko CDC 公平对照规范；Async-Profiler CPU/Alloc 火焰图、GC 晋升率与 JSON vs 二进制线协议剖面 |
-| **[第五篇：K8s 有状态分布式系统高可用与混沌演练——脑裂裁决、故障接管与零丢数发布](/2026/12/15/dist-sys-5-k8s-stateful-chaos-and-ha/)** | 从实验室走向生产级连续可用 | K8s Pod 飘移、网络分区假死与 `SIGTERM` 排空陷阱；Lease 租约 + SBR 多数派裁决 + Fencing Token 递增纪元；`kill -9`/网络黑洞受控混沌演练 RTO/RPO 验收；零丢数滚动升级与在线分段 XOR/Checksum 全量对账 |
+| **[第一篇：一致性的工程光谱——全局 Barrier、局部因果序、OCC 与事务 Outbox](/2026/11/22/dist-sys-1-consistency-spectrum/)** | 理论一致性如何落到真实数据引擎 | Linearizability / Serializability / Snapshot Isolation / Causal 映射；Chandy-Lamport 全局 Barrier（Flink）、无全局 Barrier 局部因果序 $T \prec J \prec L \prec D$（Pekko CDC）、对象存储 OCC（Paimon/Iceberg）与 Transactional Outbox 本质取舍 |
+| **[第二篇：精准一次（Exactly-Once）的数学与工程真相——2PC、CommitUnknown 与 Z-Set 幂等折叠](/2026/11/25/dist-sys-2-exactly-once-and-idempotency/)** | 拆穿传输层伪承诺，解决提交灰区 | FLP 与两将军问题具象化；`08S01` / SocketTimeout 引发的 **CommitUnknown** 状态机剖析；XA/2PC、目标库同事务幂等账本 `group_ledger` 与 DBSP/Z-Set 代数权重（$+1/-1$）无锁幂等折叠公式 |
+| **[第三篇：背压、流控与雪崩治理——排队论、连接池饥饿、空轮询风暴与三级 QoS](/2026/11/28/dist-sys-3-backpressure-qos-and-overload/)** | 用排队论根治长尾抖动与雪崩 | Little 法则 $L = \lambda W$ 与 $M/M/1$ 85% 利用率拐点；推/拉/动态 Credit 背压；复盘空轮询风暴、线程阻塞与连接池饥饿、大表饿死小表三大反模式；指数退避 + Jitter、三级 QoS 令牌桶、有界队列与过载熔断 |
+| **[第四篇：分布式压测与性能剖面方法论——等资源公平对比、协调遗漏与火焰图定位](/2026/11/30/dist-sys-4-benchmarking-and-profiling/)** | 终结“自嗨压测”，建立科学诊断体系 | Gil Tene **Coordinated Omission（协调遗漏）** 与 HdrHistogram 校正；等资源（CPU/内存/磁盘/连接数/预热）Flink CDC vs Pekko CDC 公平对照规范；Async-Profiler CPU/Alloc 火焰图、GC 晋升率与 JSON vs 二进制线协议剖面 |
+| **[第五篇：K8s 有状态分布式系统高可用与混沌演练——脑裂裁决、故障接管与零丢数发布](/2026/12/02/dist-sys-5-k8s-stateful-chaos-and-ha/)** | 从实验室走向生产级连续可用 | K8s Pod 飘移、网络分区假死与 `SIGTERM` 排空陷阱；Lease 租约 + SBR 多数派裁决 + Fencing Token 递增纪元；`kill -9`/网络黑洞受控混沌演练 RTO/RPO 验收；零丢数滚动升级与在线分段 XOR/Checksum 全量对账 |
 
 ---
 
