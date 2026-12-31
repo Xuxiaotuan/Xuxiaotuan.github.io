@@ -3,12 +3,14 @@
 {% assign cdc_count = 0 %}
 {% assign runtime_count = 0 %}
 {% assign lakehouse_count = 0 %}
+{% assign ai_count = 0 %}
 {% for s in site.data.series %}
   {% assign total_series_posts = total_series_posts | plus: s.posts.size %}
   {% if s.featured %}{% assign featured_count = featured_count | plus: 1 %}{% endif %}
   {% if s.track == 'cdc' %}{% assign cdc_count = cdc_count | plus: 1 %}{% endif %}
   {% if s.track == 'runtime' %}{% assign runtime_count = runtime_count | plus: 1 %}{% endif %}
   {% if s.track == 'lakehouse' %}{% assign lakehouse_count = lakehouse_count | plus: 1 %}{% endif %}
+  {% if s.track == 'ai' %}{% assign ai_count = ai_count | plus: 1 %}{% endif %}
 {% endfor %}
 
 <div class="featured-series-section" id="featured-series">
@@ -29,6 +31,9 @@
     </button>
     <button type="button" class="series-tab" role="tab" aria-selected="false" data-home-track="lakehouse">
       湖仓与架构 <span class="series-tab-count">{{ lakehouse_count }}</span>
+    </button>
+    <button type="button" class="series-tab" role="tab" aria-selected="false" data-home-track="ai">
+      AI 与 Agent <span class="series-tab-count">{{ ai_count }}</span>
     </button>
   </div>
 

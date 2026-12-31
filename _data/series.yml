@@ -1,3 +1,41 @@
+- id: aegis-harness
+  track: ai
+  track_label: "AI 与 Agent"
+  title: "从零设计生产级 Agent Harness：Aegis 内核剖析"
+  short_title: "Aegis Agent Harness 内核"
+  badge: "8 篇系列"
+  baseline: "aegis-zio v6.1.2 · Scala 3.3.7 / ZIO 2.1.16"
+  source_label: "源码 v6.1.2"
+  source_url: "https://github.com/Xuxiaotuan/aegis-zio/tree/5444097"
+  featured: true
+  overview_url: "/aegis-series/"
+  summary: "以开源生产级智能体运行时 Aegis 为锚点，沿「一封可能重复发送的日报」推导运行时边界、纯事件重放、Fiber 取消与沙箱孤儿回收、CommitUnknown、热/冷审批与单调守卫、记忆血缘撤销、多 Agent 原子预算与反作弊自主进化评测。"
+  posts:
+    - label: "（一）运行时边界"
+      title: "Aegis 内核剖析（一）：一封日报为什么需要 Agent Harness？"
+      url: "/2026/12/31/aegis-1-runtime/"
+    - label: "（二）纯状态重放"
+      title: "Aegis 内核剖析（二）：用 Scala 3 写一个不会重发邮件的状态机"
+      url: "/2026/12/31/aegis-2-replay/"
+    - label: "（三）取消与沙箱"
+      title: "Aegis 内核剖析（三）：ZIO Fiber 已中断，为什么远端任务还在跑？"
+      url: "/2026/12/31/aegis-3-scope/"
+    - label: "（四）提交结果未知"
+      title: "Aegis 内核剖析（四）：SMTP 超时之后，为什么不能直接 retry？"
+      url: "/2026/12/31/aegis-4-unknown/"
+    - label: "（五）审批与制品"
+      title: "Aegis 内核剖析（五）：用户批准的是哪一版日报？"
+      url: "/2026/12/31/aegis-5-approval/"
+    - label: "（六）记忆撤销"
+      title: "Aegis 内核剖析（六）：删掉的订阅偏好，为什么又从摘要里回来了？"
+      url: "/2026/12/31/aegis-6-context/"
+    - label: "（七）并发根预算"
+      title: "Aegis 内核剖析（七）：三个子 Agent，怎么花掉同一笔预算？"
+      url: "/2026/12/31/aegis-7-budget/"
+    - label: "（八）自主进化评测"
+      title: "Aegis 内核剖析（八）：一次自主进化，怎样证明它不是学会了考试？"
+      url: "/2026/12/31/aegis-8-eval/"
+
 - id: pekko-cdc
   track: cdc
   track_label: "CDC 与数据库"
