@@ -159,9 +159,9 @@ Aegis 采用 **Preview-First + Lazy Hydration** 两级接口：
 
 ---
 
-### `v6.4.0`–`v6.22.0` 生产级加固与性能跃升纪要（2027-01-02）
+### `v6.4.0`–`v6.23.0` 生产级加固与性能跃升纪要（2027-01-02）
 
-在 Synapse 上线之后，我们围绕全栈 10 个模块开展了持续 1 小时的系统性自主演进与压力审计（现已滚动发布至 **`v6.22.0`**，全量 145 个自动化回归测试 100% 通过，K8s 线上 55/55 JAR 溯源校验全绿）：
+在 Synapse 上线之后，我们围绕全栈 10 个模块开展了持续 1 小时的系统性自主演进与压力审计（现已滚动发布至 **`v6.23.0`**，全量 145 个自动化回归测试 100% 通过，K8s 线上 55/55 JAR 溯源校验全绿）：
 - **热路径实测性能跃升**：
   - `ProvenanceVerifier.verifyCached(60s)` + 启动预热将 `/api/health` 耗时从 **`295ms → 8.9ms`（33× 提速）**，并彻底消除版本号与 `gitCommit` 的环境变量漂移；
   - `SynapseRoutes.cachedSessionProjection` 基于不可变事件序号 `(lastSeq, title, groupName, status)` 实现 O(1) 投影缓存，叠加 `ZIO.filterPar(8)` 与 `jsonOkGzip`（>4KB 自动压缩），将 `/api/sessions` 线上传输从 **`37KB → 6.9KB`（5.4× 瘦身，热响应 `7.9ms`）**，`/api/synapse/graph?limit=50` 热响应压低至 **`132ms`**；
@@ -178,7 +178,7 @@ Aegis 采用 **Preview-First + Lazy Hydration** 两级接口：
 
 ### 全系列九篇收官：给团队的 5 条最小落地清单
 
-如果你正准备从零构建或重构一套生产级 Agent Harness，可以直接按以下顺序对照验收（完整代码与 145 个回归测试见 **[`Xuxiaotuan/aegis-zio` (`v6.22.0`)](https://github.com/Xuxiaotuan/aegis-zio/tree/3212df8)**）：
+如果你正准备从零构建或重构一套生产级 Agent Harness，可以直接按以下顺序对照验收（完整代码与 145 个回归测试见 **[`Xuxiaotuan/aegis-zio` (`v6.23.0`)](https://github.com/Xuxiaotuan/aegis-zio/tree/c4971b3)**）：
 1. **先画边界再写 Loop**：把「提案 / 授权 / 副作用」拆成独立模块，确保拿掉 LLM 后核心状态机仍能单测；
 2. **所有副作用皆可追责**：事件流只追加、工具异常按协议阶段翻译、审批绑定不可变 SHA-256 制品；
 3. **默认假设会超时、会重启、会并发**：`ZIO.acquireRelease` + 租约孤儿回收 + 原子 SQL 预算预留；
