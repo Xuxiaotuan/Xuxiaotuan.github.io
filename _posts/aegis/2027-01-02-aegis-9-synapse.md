@@ -159,18 +159,26 @@ Aegis 采用 **Preview-First + Lazy Hydration** 两级接口：
 
 ---
 
-### `v6.4.0`–`v6.7.0` 生产级加固纪要（2027-01-02）
+### `v6.4.0`–`v6.22.0` 生产级加固与性能跃升纪要（2027-01-02）
 
-在 Synapse 上线之后，我们又针对全栈内核、网关与控制台完成了四轮高强度深度审计与自主演进（现已滚动发布至 **`v6.7.0`**）：
-- **内核与并发卫生**：补齐冷/热双路径 `activeSteerQueues` 的 CAS 原子清理、审批挂起上下文 2 小时 TTL + 256 条上限淘汰、`WarmSandboxPool` 原子锁防容器泄漏，以及本地小模型（`qwen3.5:0.8b`）30 秒熔断冷却与 MCP 工具目录 30 秒 TTL 缓存；
-- **零 OOM 与可观测溯源**：`GET /api/media/:filename` 升级为 `ZStream.fromPath` 分块流式传输消除大视频内存峰值；`/api/health` 优先读取 `ProvenanceVerifier` 校验后的 `release-manifest.json` 真实 `gitCommit` 与 `builtAt`，彻底消灭环境变量漂移；
-- **前端零阻塞交互**：实现主题自适应的异步弹窗 `aegisConfirm()` 与多行输入弹窗 `aegisPrompt()`，全量清零控制台内全部原生 `window.confirm` / `window.prompt`，不再冻结主线程与实时 SSE 事件流；同时为会话/记忆/知识库检索加上 180ms 防抖并修补深色模式 WCAG AA 对比度。
+在 Synapse 上线之后，我们围绕全栈 10 个模块开展了持续 1 小时的系统性自主演进与压力审计（现已滚动发布至 **`v6.22.0`**，全量 145 个自动化回归测试 100% 通过，K8s 线上 55/55 JAR 溯源校验全绿）：
+- **热路径实测性能跃升**：
+  - `ProvenanceVerifier.verifyCached(60s)` + 启动预热将 `/api/health` 耗时从 **`295ms → 8.9ms`（33× 提速）**，并彻底消除版本号与 `gitCommit` 的环境变量漂移；
+  - `SynapseRoutes.cachedSessionProjection` 基于不可变事件序号 `(lastSeq, title, groupName, status)` 实现 O(1) 投影缓存，叠加 `ZIO.filterPar(8)` 与 `jsonOkGzip`（>4KB 自动压缩），将 `/api/sessions` 线上传输从 **`37KB → 6.9KB`（5.4× 瘦身，热响应 `7.9ms`）**，`/api/synapse/graph?limit=50` 热响应压低至 **`132ms`**；
+  - OPC 作战室 `handleTeamTimeline` 与 `handleTeamLivePanes` 升级为 6 路并行读取，大幅降低多专家并行监控延迟。
+- **并发一致性与全链路 OOM 防线**：
+  - 全仓 11 个持久化服务统一切换至锁内采样 `StatePersistence.saveLatest` + 紧凑 JSON，彻底根治并发写入导致的 ABA 状态覆盖竞态；
+  - `WarmSandboxPool` 全状态迁移收口至 `stateLock`，`TeamBoardServiceLive` 与 `approvalResumeContexts` 全部加上界淘汰；NATS `DistributedBusBridge` 切换为 `Queue.sliding(512)` 防止远端断联死锁；
+  - `GatewaySupport.readBoundedBody` 为全站 40+ JSON 接口加上 20MB 流式体积上限；`GET /api/media/*` 与 `GET /api/projects/:id/archive.zip` 全部升级为 `ZStream.fromPath` 零峰值流式传输；`WorkspaceFileTools` 补齐 ReDoS 防护、10 秒超时、2MB 读写上限与二进制 NUL 嗅探；`EmailImapSmtpOps` 堵住 SMTP CRLF 头注入与 16MB IMAP 字面量 OOM；`WebAndMediaTools` / `Web3IntelTools` / `EmailAndDigestTools` 修复重复 `User-Agent` 头并补齐 403 浏览器头重试。
+- **零阻塞控制台与交互韧性**：
+  - 实现主题自适应的异步弹窗 `aegisConfirm()` 与多行输入弹窗 `aegisPrompt()`，全量清零原生 `window.confirm` / `window.prompt`，不再冻结实时 SSE 流；
+  - 引入不抛异常的 `fetchJsonSafe()` 覆盖控制台核心操作与路由/模型/OPC/Synapse 交互，`ModelRoutingService` 在运行时强校验白名单模型；线上经 Playwright 三视口（`1440×900` / `1280×720` / `1024×768`）全量验收 `0 JS 错误`、`0 HTTP 4xx/5xx`、`0 横向溢出`。
 
 ---
 
 ### 全系列九篇收官：给团队的 5 条最小落地清单
 
-如果你正准备从零构建或重构一套生产级 Agent Harness，可以直接按以下顺序对照验收（完整代码与 139 个回归测试见 **[`Xuxiaotuan/aegis-zio` (`v6.7.0`)](https://github.com/Xuxiaotuan/aegis-zio/tree/42869fa)**）：
+如果你正准备从零构建或重构一套生产级 Agent Harness，可以直接按以下顺序对照验收（完整代码与 145 个回归测试见 **[`Xuxiaotuan/aegis-zio` (`v6.22.0`)](https://github.com/Xuxiaotuan/aegis-zio/tree/3212df8)**）：
 1. **先画边界再写 Loop**：把「提案 / 授权 / 副作用」拆成独立模块，确保拿掉 LLM 后核心状态机仍能单测；
 2. **所有副作用皆可追责**：事件流只追加、工具异常按协议阶段翻译、审批绑定不可变 SHA-256 制品；
 3. **默认假设会超时、会重启、会并发**：`ZIO.acquireRelease` + 租约孤儿回收 + 原子 SQL 预算预留；
