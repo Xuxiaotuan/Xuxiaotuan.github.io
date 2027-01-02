@@ -8,14 +8,19 @@ categories: [AI, ZIO]
 tags: [Aegis, 分布式系统, 幂等性, SMTP, 容错]
 mermaid: true
 math: true
-last_modified_at: 2026-12-31
+last_modified_at: 2027-01-02
 ---
 
 如果生产事故排障时只允许你保留一条发送日志，千万别选「已自动重试 3 次，均超时」，而要选**「最后一次确定看到了协议的哪一步」**。
 
 同一个 `java.net.SocketTimeoutException`，发生在 TCP 三次握手建立连接之前，和发生在邮件正文结束标记 `\r\n.\r\n` 写出之后，对应的恢复策略截然相反：前者可以放心重连，后者只要盲目重试，就等于亲手打开了重复投递的大门。
 
-这一篇我们把分布式系统里的经典命题 **CommitUnknown（提交结果未知）** 放进 Agent Harness 的工具执行层，结合 Aegis v6.1 的 `EmailImapSmtpOps` 与 `ToolPipelineLive` 源码，讲清楚为什么指数退避救不了重复发信，以及工具适配器该如何把冰冷的 I/O 异常翻译成模型与运行时都能正确处理的权威结论。
+这一篇我们把分布式系统里的经典命题 **CommitUnknown（提交结果未知）** 放进 Agent Harness 的工具执行层，结合 Aegis 的 `EmailImapSmtpOps` 与 `ToolPipelineLive` 源码，讲清楚为什么指数退避救不了重复发信，以及工具适配器该如何把冰冷的 I/O 异常翻译成模型与运行时都能正确处理的权威结论。
+
+> **本篇工程不变量速览**
+> 1. **退避不产生新信息**：在 `DATA` 结束符 `\r\n.\r\n` 写出之后超时，本地字节流无法区分服务端是否已接管，指数退避重试只会放大重复投递；
+> 2. **协议阶段翻译防火墙**：工具适配器必须按协议阶段把原始 `IOException` 翻译为保守结论（`NotSubmitted` / `Accepted` / `CommitUnknown`），绝不能让 LLM 看着 `"timed out"` 自行重发；
+> 3. **双键解耦**：用「业务幂等键」锁定同一期稿件、用「尝试号 `attemptId`」隔离单次网络请求，并在理论边界处显式裁决 At-Most-Once vs. At-Least-Once。
 
 ---
 
@@ -46,7 +51,27 @@ sequenceDiagram
 - 如果你的恢复逻辑选择**永不重试**，在历史 B 里今天的日报就会静默漏发；
 - 如果你套上一个优雅的 **ZIO `Schedule.exponential(1.second) && Schedule.recurs(3)`**，退避十分钟再发一次——**等待时间变长了，但你对历史 A/B 的信息增量严格等于零！** 指数退避只能保护下游不被打垮，永远不能凭空补回丢失的确认回执。
 
-事实上，[**RFC 5321 第 4.5.3.2.6 节（DATA Termination）**](https://www.rfc-editor.org/rfc/rfc5321#section-4.5.3.2.6) 在二十多年前就白纸黑字警告过这个窗口的重复投递风险，甚至专门把 DATA 结束阶段的建议超时定得远高于其他命令。同时还要盯紧回复所处的协议阶段：`MAIL FROM` 或 `RCPT TO` 返回的 `250` 只表示地址被接受，**绝不能替代正文结束符之后的最终 `250`**。
+事实上，[**RFC 5321 第 4.5.3.2.6 节（DATA Termination）**](https://www.rfc-editor.org/rfc/rfc5321#section-4.5.3.2.6) 在二十多年前就白纸黑字警告过这个窗口的重复投递风险，甚至专门把 DATA 结束阶段的建议超时定得远高于其他命令。直接看 Aegis 纯 JDK 17 线协议实现的这段关键代码，可以一眼定位 `CommitUnknown` 究竟诞生在哪一行：
+
+```scala
+// 摘自 modules/tools/src/main/scala/io/aegis/harness/tools/EmailImapSmtpOps.scala
+val sock = factory.createSocket(host, port).asInstanceOf[SSLSocket]
+sock.setSoTimeout(20000) // 20s 读超时
+// ... EHLO -> AUTH LOGIN -> MAIL FROM -> RCPT TO -> DATA (354) ...
+val mime =
+  s"From: Aegis ZIO <$from>\r\nTo: <$to>\r\nDate: $dateStr\r\nSubject: $encSubj\r\n" +
+    s"MIME-Version: 1.0\r\nContent-Type: $contentType\r\n" +
+    "Content-Transfer-Encoding: base64\r\n\r\n" + b64Body + "\r\n.\r\n"
+
+out.write(mime)
+out.flush()
+// ⚠️ 临界点：字节已经离开本机缓冲；若下一行 readReply() 触发 SocketTimeoutException 或 EOF，
+//    客户端本地无法区分服务端是否已接管队列 —— 这就是标准的 CommitUnknown 窗口！
+val (dataCode, dataResp) = readReply()
+if dataCode != 250 then throw new IllegalStateException(s"SMTP DATA failed ($dataCode): $dataResp")
+```
+
+同时还要盯紧回复所处的协议阶段：`MAIL FROM` 或 `RCPT TO` 返回的 `250` 只表示地址被接受，**绝不能替代正文结束符之后的最终 `250`**。
 
 ---
 
@@ -94,4 +119,7 @@ sequenceDiagram
 1. **断点 A（落盘后断连）**：假服务端收到 `\r\n.\r\n` 后，先将邮件业务键写入内存 `acceptedLedger`，随后**主动 `socket.close()` 而不返回 `250`**。重启客户端并触发恢复逻辑，断言两件事：① `acceptedLedger` 中该业务键的计数严格为 **1**（没有发生盲目重试）；② 状态机呈现为 `PendingReconcile`（而非伪造成功）。
 2. **断点 B（落盘前断连）**：把 `socket.close()` 移到写入 `acceptedLedger` 之前。在**没有**外部查询对账接口时，两轮故障在本地观测完全等价，系统必须给出相同的保守状态 `PendingReconcile`；只有接入了可信的发件箱/API 状态反查后，两轮才允许分别收敛到 `Submitted`（断点 A 查到了）与「安全重试一次」（断点 B 确认未入队）。
 
-解决完「发出去不知道成没成」，下一篇我们把时间拨回发送前的两秒钟：**编辑在手机上明明批准了第 7 版日报，为什么最后发给老板的却是刚被后台任务覆盖掉的第 8 版？**
+解决完「发出去不知道成没成」，**[下一篇：用户批准的是哪一版日报？](/2026/12/31/aegis-5-approval/)**，我们把时间拨回发送前的两秒钟：**编辑在手机上明明批准了第 7 版日报，为什么最后发给老板的却是刚被后台任务覆盖掉的第 8 版？**
+
+---
+**系列导航**：[← 上一篇：Fiber 取消与沙箱隔离](/2026/12/31/aegis-3-scope/) · [九篇总览](/aegis-series/) · [下一篇：审批与制品冻结 →](/2026/12/31/aegis-5-approval/)

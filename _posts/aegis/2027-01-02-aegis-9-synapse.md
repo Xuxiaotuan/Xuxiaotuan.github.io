@@ -24,6 +24,11 @@ last_modified_at: 2027-01-02
 
 本篇结合 `aegis-zio` (`v6.2.1` → `v6.3.0`) 的 **[SynapseRoutes.scala](https://github.com/Xuxiaotuan/aegis-zio/blob/main/modules/gateway/src/main/scala/io/aegis/harness/gateway/SynapseRoutes.scala)** 与前端画布引擎，拆解如何**零侵入、零破坏 Prompt KV-Cache** 地把后端事件日志投影成一张生产级的非线性思考地图——**Aegis Synapse**。
 
+> **本篇工程不变量速览**
+> 1. **Strict Projection-Only**：画布是 `SessionEventStore` 的纯只读投影，坐标与折叠状态独立存 `StateKvStore`，零破坏 Prompt 前缀 KV-Cache；
+> 2. **零重复精确切片**：父子会话同时在图时按 `SessionCreated.forkedAtSeq` 切掉继承前缀，按 `callId` 严格配对工具调用与回执；
+> 3. **Preview-First 渐进水合**：首屏只下发闭合安全的 Markdown 预览（1800 字符），点击详情再按需拉取全量正文与工具证据。
+
 ---
 
 ## 1 第一性原则：Strict Projection-Only（只读投影，绝不污染内核）
@@ -132,6 +137,16 @@ Aegis 采用 **Preview-First + Lazy Hydration** 两级接口：
 
 ---
 
+| 对比维度 | 传统线性聊天窗 | 侵入式 AI 画布工具 | Aegis Synapse (`Strict Projection-Only`) |
+| --- | --- | --- | --- |
+| **唯一事实源** | 单条线性消息数组 | 画布节点表与对话记录双写，易漂移 | 唯一只读投影自 `SessionEventStore`，与对话窗强一致 |
+| **Prompt KV-Cache** | 线性追加，命中率高 | 把拓扑/坐标拼进 System Prompt，拖动即失效 | 视觉布局隔离在 `StateKvStore`，**KV-Cache 零破坏** |
+| **分叉探索体验** | 污染主上下文，翻屏考古 | 常出现继承历史重复渲染 | 按 `forkedAtSeq` 精确切片，零重复卡片 + 原位分叉 |
+| **多 Agent 协同透视** | 黑盒藏在折叠日志里 | 通常不支持后端子代理树 | 原生投影 `:sub:` 子会话为 `subagent` 委托边 |
+| **并发与重启恢复** | 刷新易丢中间态 | 依赖本地 JSON 文件锁，多实例冲突 | 复用后端事件流与关系型 `StateKvStore`，刷新不丢态 |
+
+---
+
 ## 4 回到全系列：为什么“好画布”一定长在“好内核”上？
 
 如果回看这九篇专栏，会发现 Aegis Synapse 之所以能用不到 550 行后端投影代码零侵入落地，靠的正是前面八篇提前埋好的所有内核不变量：
@@ -141,3 +156,17 @@ Aegis 采用 **Preview-First + Lazy Hydration** 两级接口：
 - 因为第 6 篇把上下文压缩标记成独立的派生事件，画布才能一眼过滤掉系统噪声，只保留人类真正关心的思考脉络。
 
 **顶级的交互体验从来不是靠前端硬堆状态管理糊出来的，而是把后端领域模型与事件边界设计到极致之后，自然生长出来的只读视图。**
+
+---
+
+### 全系列九篇收官：给团队的 5 条最小落地清单
+
+如果你正准备从零构建或重构一套生产级 Agent Harness，可以直接按以下顺序对照验收（完整代码与 137 个回归测试见 **[`Xuxiaotuan/aegis-zio` (`v6.3.0`)](https://github.com/Xuxiaotuan/aegis-zio/tree/6a9e680)**）：
+1. **先画边界再写 Loop**：把「提案 / 授权 / 副作用」拆成独立模块，确保拿掉 LLM 后核心状态机仍能单测；
+2. **所有副作用皆可追责**：事件流只追加、工具异常按协议阶段翻译、审批绑定不可变 SHA-256 制品；
+3. **默认假设会超时、会重启、会并发**：`ZIO.acquireRelease` + 租约孤儿回收 + 原子 SQL 预算预留；
+4. **把人工纠偏铸成永久防线**：拒绝“凭感觉改 Prompt”，建立不可刷分的永久错题回归库与 Clear-Cut / Ambiguous 分流；
+5. **交互永远做内核的只读投影**：把状态一致性留给事件日志，把呼吸感与探索自由还给人类。
+
+---
+**系列导航**：[← 上一篇：自主进化与评测门禁](/2026/12/31/aegis-8-eval/) · [返回九篇全集总览](/aegis-series/) · [全部技术专栏](/series/)

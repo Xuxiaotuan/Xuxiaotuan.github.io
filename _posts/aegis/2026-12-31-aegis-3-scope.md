@@ -8,7 +8,7 @@ categories: [AI, ZIO]
 tags: [Aegis, ZIO 2, 并发, 沙箱隔离, 取消语义]
 mermaid: true
 math: true
-last_modified_at: 2026-12-31
+last_modified_at: 2027-01-02
 ---
 
 第 12 秒，用户在工作台点击「停止生成」。第 13 秒，Runtime 实时监控面板显示当前会话的活跃 ZIO Fiber 数量已归零，前端灰掉了加载动画。第 30 秒，远端文档解析服务与代码沙箱依然跑完了整份 80 页的 PDF 分析，并在你的账单里实打实地扣掉了一笔算力费。
@@ -17,7 +17,12 @@ last_modified_at: 2026-12-31
 
 很多熟悉 ZIO 2 或 Kotlin Coroutines 的工程师容易陷入一种危险的自信：既然用了结构化并发（Structured Concurrency）和 `ZIO.scoped`，只要父 Fiber 被中断，所有子任务和资源就会自动清理干净。**这在单机 JVM 内存边界内几乎是对的，但一旦任务跨越了网络套接字进入远端微服务或容器沙箱，本地 Fiber 中断与远端作业终止就是两条彻底不同的协议。**
 
-这一篇我们把日报采集拆成两段——本地并发抓源 + 远端沙箱/解析作业，结合 `aegis-zio` (`v6.1.2`) 的 `TeamToolDecorator` 与 `OpenSandboxManager` 真实源码，彻底理清 Agent 运行时的并发失败隔离、最小作用域清理与远端取消状态机。
+这一篇我们把日报采集拆成两段——本地并发抓源 + 远端沙箱/解析作业，结合 `aegis-zio` 的 `TeamToolDecorator` 与 `OpenSandboxManager` 真实源码，彻底理清 Agent 运行时的并发失败隔离、最小作用域清理与远端取消状态机。
+
+> **本篇工程不变量速览**
+> 1. **`.either` 放进分支内部**：只把可预期业务失败折叠成数据、隔离单源超时，同时绝不吞掉外部协作式中断（Interrupt）；
+> 2. **本地 Scope 管不住远端进程**：容器/外部作业必须叠加「`acquireRelease` 最小作用域 + 数据库租约心跳 + `Orphan Reaper` 孤儿回收」三道防线；
+> 3. **零 `sleep` 确定性测试**：用 ZIO `Promise` 精确卡住并发偏序点，20ms 内稳定复现取消与回收不变量。
 
 ---
 
@@ -153,4 +158,7 @@ stateDiagram-v2
 
 这种测试跑完只需要不到 **20 毫秒**，测的不是机器今天跑得有多快，而是分布式事件偏序关系的真实逻辑。
 
-讲完了「主动取消」时的跨边界鸿沟，下一篇我们直面分布式系统里最著名、也最难缠的幽灵：**当你并没有按停止，而是发完邮件正文后突然撞上了 `SocketTimeoutException`——为什么此时直接 `retry` 几乎注定制造生产事故？**
+讲完了「主动取消」时的跨边界鸿沟，**[下一篇：SMTP 超时之后，为什么不能直接 retry？](/2026/12/31/aegis-4-unknown/)**，我们直面分布式系统里最著名、也最难缠的幽灵：**当你并没有按停止，而是发完邮件正文后突然撞上了 `SocketTimeoutException`——为什么此时直接 `retry` 几乎注定制造生产事故？**
+
+---
+**系列导航**：[← 上一篇：纯状态重放](/2026/12/31/aegis-2-replay/) · [九篇总览](/aegis-series/) · [下一篇：提交结果未知 (CommitUnknown) →](/2026/12/31/aegis-4-unknown/)
