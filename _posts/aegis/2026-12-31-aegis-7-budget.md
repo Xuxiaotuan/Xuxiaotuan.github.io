@@ -65,7 +65,7 @@ WHERE root_id = :root
 RETURNING held;
 ```
 
-而在真实的 `aegis-zio` (`v6.1.2`) 生产代码中，我们同样踩过一个经典的多副本并发覆盖坑：早期版本先在内存计算新的 `spentUsd`，再用 `INSERT OR REPLACE` 全量覆盖写回数据库——当两个 Pod 同时跑完一轮推理时，后写者会直接把先写者的费用静默抹掉，甚至在重启瞬态读失败时把累计账单重置为 `\$0.00`！
+而在真实的 `aegis-zio` (`v6.1.2`) 生产代码中，我们同样踩过一个经典的多副本并发覆盖坑：早期版本先在内存计算新的 `spentUsd`，再用 `INSERT OR REPLACE` 全量覆盖写回数据库——当两个 Pod 同时跑完一轮推理时，后写者会直接把先写者的费用静默抹掉，甚至在重启瞬态读失败时把累计账单重置为 `$0.00`！
 
 打开 `modules/adapters-storage/src/main/scala/io/aegis/harness/adapters/storage/JdbcGovernanceOps.scala` 与 `GovernanceServices.scala`，看 `v6.x` 如何用 **PostgreSQL 原生原子累加 + 有界幂等去重集** 根治这两类故障：
 

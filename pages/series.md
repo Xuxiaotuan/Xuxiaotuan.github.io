@@ -92,7 +92,7 @@ flowchart TB
     end
     subgraph L5["第五层：分布式数据系统与 AI Agent 运行时方法论"]
         D1["一致性 · 精准一次 · 背压 QoS · 公平压测 · K8s 混沌（5 篇）"]
-        A1["Aegis Agent Harness 内核剖析（8 篇）"]
+        A1["Aegis Agent Harness 内核剖析（9 篇）"]
     end
     L1 --> L2 --> L3 --> L4
     C0 --> C1
@@ -105,7 +105,7 @@ flowchart TB
 
 | 读者目标 | 推荐阅读路径 |
 | --- | --- |
-| **生产级 AI Agent 运行时研发** | [ZIO 2（6 篇）](/zio-series/) → [Aegis Agent Harness 内核（8 篇）](/aegis-series/) → [分布式工程（5 篇）](/distributed-systems-series/) |
+| **生产级 AI Agent 运行时研发** | [ZIO 2（6 篇）](/zio-series/) → [Aegis Agent Harness 内核（9 篇）](/aegis-series/) → [分布式工程（5 篇）](/distributed-systems-series/) |
 | **JVM / Scala 现代工程体系** | [Scala 2/3（6 篇）](/scala-series/) → [Pekko 原理（8 篇）](/pekko-internals-series/) / [ZIO 2（6 篇）](/zio-series/) → [Pekko 实战（5 篇）](/pekko-practice-series/) |
 | **实时同步 / CDC 引擎研发** | [MySQL 复制内核（5 篇）](/mysql-internals-series/) → [Flink CDC（6 篇）](/flink-cdc-series/) + [Pekko CDC（5 篇）](/pekko-cdc-series/) → [分布式工程（5 篇）](/distributed-systems-series/) |
 | **湖仓一体存储内核研发** | [Paimon 存储内核（5 篇）](/paimon-storage-series/) → [Iceberg 与 Paimon 对决（5 篇）](/iceberg-series/) → [分布式工程（5 篇）](/distributed-systems-series/) |

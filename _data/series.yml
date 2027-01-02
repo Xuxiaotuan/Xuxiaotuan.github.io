@@ -3,13 +3,13 @@
   track_label: "AI 与 Agent"
   title: "从零设计生产级 Agent Harness：Aegis 内核剖析"
   short_title: "Aegis Agent Harness 内核"
-  badge: "8 篇系列"
-  baseline: "aegis-zio v6.1.2 · Scala 3.3.7 / ZIO 2.1.16"
-  source_label: "源码 v6.1.2"
-  source_url: "https://github.com/Xuxiaotuan/aegis-zio/tree/5444097"
+  badge: "9 篇系列"
+  baseline: "aegis-zio v6.3.0 · Scala 3.3.7 / ZIO 2.1.16"
+  source_label: "源码 v6.3.0"
+  source_url: "https://github.com/Xuxiaotuan/aegis-zio/tree/6a9e680"
   featured: true
   overview_url: "/aegis-series/"
-  summary: "以开源生产级智能体运行时 Aegis 为锚点，沿「一封可能重复发送的日报」推导运行时边界、纯事件重放、Fiber 取消与沙箱孤儿回收、CommitUnknown、热/冷审批与单调守卫、记忆血缘撤销、多 Agent 原子预算与反作弊自主进化评测。"
+  summary: "以开源生产级智能体运行时 Aegis 为锚点，沿「一封可能重复发送的日报」推导运行时边界、纯事件重放、Fiber 取消与沙箱孤儿回收、CommitUnknown、热/冷审批与单调守卫、记忆血缘撤销、多 Agent 原子预算、OpenAI-Style 自进化闭环评测与 Synapse 非线性思考地图。"
   posts:
     - label: "（一）运行时边界"
       title: "Aegis 内核剖析（一）：一封日报为什么需要 Agent Harness？"
@@ -35,6 +35,9 @@
     - label: "（八）自主进化评测"
       title: "Aegis 内核剖析（八）：一次自主进化，怎样证明它不是学会了考试？"
       url: "/2026/12/31/aegis-8-eval/"
+    - label: "（九）Synapse 思考地图"
+      title: "Aegis 内核剖析（九）：从线性对话到非线性思考地图——基于事件溯源构建 Synapse DAG 画布"
+      url: "/2027/01/02/aegis-9-synapse/"
 
 - id: pekko-cdc
   track: cdc
