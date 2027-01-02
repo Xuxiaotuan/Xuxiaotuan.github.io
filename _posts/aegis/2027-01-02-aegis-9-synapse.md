@@ -159,9 +159,18 @@ Aegis 采用 **Preview-First + Lazy Hydration** 两级接口：
 
 ---
 
+### `v6.4.0`–`v6.7.0` 生产级加固纪要（2027-01-02）
+
+在 Synapse 上线之后，我们又针对全栈内核、网关与控制台完成了四轮高强度深度审计与自主演进（现已滚动发布至 **`v6.7.0`**）：
+- **内核与并发卫生**：补齐冷/热双路径 `activeSteerQueues` 的 CAS 原子清理、审批挂起上下文 2 小时 TTL + 256 条上限淘汰、`WarmSandboxPool` 原子锁防容器泄漏，以及本地小模型（`qwen3.5:0.8b`）30 秒熔断冷却与 MCP 工具目录 30 秒 TTL 缓存；
+- **零 OOM 与可观测溯源**：`GET /api/media/:filename` 升级为 `ZStream.fromPath` 分块流式传输消除大视频内存峰值；`/api/health` 优先读取 `ProvenanceVerifier` 校验后的 `release-manifest.json` 真实 `gitCommit` 与 `builtAt`，彻底消灭环境变量漂移；
+- **前端零阻塞交互**：实现主题自适应的异步弹窗 `aegisConfirm()` 与多行输入弹窗 `aegisPrompt()`，全量清零控制台内全部原生 `window.confirm` / `window.prompt`，不再冻结主线程与实时 SSE 事件流；同时为会话/记忆/知识库检索加上 180ms 防抖并修补深色模式 WCAG AA 对比度。
+
+---
+
 ### 全系列九篇收官：给团队的 5 条最小落地清单
 
-如果你正准备从零构建或重构一套生产级 Agent Harness，可以直接按以下顺序对照验收（完整代码与 137 个回归测试见 **[`Xuxiaotuan/aegis-zio` (`v6.3.0`)](https://github.com/Xuxiaotuan/aegis-zio/tree/6a9e680)**）：
+如果你正准备从零构建或重构一套生产级 Agent Harness，可以直接按以下顺序对照验收（完整代码与 139 个回归测试见 **[`Xuxiaotuan/aegis-zio` (`v6.7.0`)](https://github.com/Xuxiaotuan/aegis-zio/tree/42869fa)**）：
 1. **先画边界再写 Loop**：把「提案 / 授权 / 副作用」拆成独立模块，确保拿掉 LLM 后核心状态机仍能单测；
 2. **所有副作用皆可追责**：事件流只追加、工具异常按协议阶段翻译、审批绑定不可变 SHA-256 制品；
 3. **默认假设会超时、会重启、会并发**：`ZIO.acquireRelease` + 租约孤儿回收 + 原子 SQL 预算预留；
